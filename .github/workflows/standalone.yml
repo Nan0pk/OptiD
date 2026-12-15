@@ -1,11 +1,13 @@
 name: Standalone Linux
 on:
   push:
-    branches: [main]
+    branches: [main, migration/standalone]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  CARGO_PROFILE_TEST_DEBUG: "0"
 jobs:
   test:
     strategy:
@@ -13,11 +15,51 @@ jobs:
       matrix:
         runner: [ubuntu-22.04, ubuntu-24.04]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: cargo test --locked --workspace
-      - run: cargo test --locked -p optid --features test-simulation
+      - name: Check work plan and historical evidence
+        if: matrix.runner == 'ubuntu-24.04'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 tools/validate-current-work.py
+          # Initial import has no OptiD ledger on its first parent.
+          if [[ -z "$BASE" || "$BASE" == 0000000000000000000000000000000000000000 || "$BASE" == 68af34c4af63be3629ed5152153701c9d45b85bf || "$BASE" == 29e4145d9c0dadc28b27b84d51b7855a47e9a862 ]]; then
+            BASE=5d73a3a9277a74694d3162b406aa662076b32adc
+          fi
+          python3 tools/validate-optid-packages.py --base "$BASE"
+          python3 tools/test-optid-package-contract.py
+          python3 -m venv "$RUNNER_TEMP/testenv"
+          "$RUNNER_TEMP/testenv/bin/pip" install pytest==9.2.0
+          "$RUNNER_TEMP/testenv/bin/python" -m pytest -q tools/test-collect-t1-thermal-proof.py
+      - name: Check Rust workspace
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo test --locked --workspace
+          cargo test --locked -p optid --features test-simulation
       - run: bash tools/check-standalone.sh
+      - name: Test the extracted bundle on Arch and Fedora
+        if: matrix.runner == 'ubuntu-22.04'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/portable"
+          tar -C "$RUNNER_TEMP/portable" -xzf dist/OptiD-linux-x86_64.tar.gz
+          for image in archlinux:base fedora:latest; do
+            docker run --rm --network none --cap-drop ALL --security-opt=no-new-privileges \
+              --user "$(id -u):$(id -g)" -e HOME=/tmp \
+              -v "$RUNNER_TEMP/portable/OptiD-linux-x86_64:/optid:ro" "$image" \
+              bash -ec '/optid/optid-run observe && /optid/optid-run preview && /optid/optid-run simulate > /tmp/sim.json && grep -q "\"matrix_passed\": true" /tmp/sim.json'
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.runner == 'ubuntu-22.04'
+        with:
+          name: OptiD-linux-x86_64
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error

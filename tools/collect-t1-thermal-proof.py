@@ -44,9 +44,7 @@ BASE_COMMANDS: tuple[tuple[str, ...], ...] = (
     ("python3", "tools/validate-current-work.py"),
     ("python3", "tools/validate-optid-packages.py"),
     ("python3", "tools/validate-optid-packages.py", "--base", "origin/main"),
-    ("python3", "tools/render-frontpage.py", "--check"),
-    ("bash", "tools/finish-work.sh", "--dry-run"),
-    ("bash", "tools/checks.sh", "--ci", "--changed-base", "origin/main"),
+    ("bash", "tools/check-standalone.sh"),
 )
 
 

@@ -789,20 +789,26 @@ unresolved = []
         promotion; demotion and evidence correction are honest
         corrections.
         """
-        # This test uses the real repo history: F1 was completed and is
-        # now merged_incomplete (demotion); T1 stayed merged_incomplete
-        # but its integration_tests/completion_evidence changed
-        # (evidence correction). The validator's --base origin/main
-        # check must not flag this as multi-package advancement.
-        errors = validator.validate_change("origin/main", ROOT)
-        advancement_errors = [
-            e for e in errors if "may advance only one package" in e
-        ]
-        self.assertFalse(
-            advancement_errors,
-            f"corrective PR (F1 demotion + T1 evidence correction) must not be "
-            f"flagged as multi-package advancement: {advancement_errors}",
-        )
+        # Reproduce the original Rush correction even in a standalone checkout
+        # where origin/main has a different ledger or is the change itself.
+        from unittest.mock import patch
+        before = {"package": [package("F1", status="completed"),
+                              package("T1", status="merged_incomplete")]}
+        after = {"package": [package("F1", status="merged_incomplete"),
+                             package("T1", status="merged_incomplete",
+                                     completion_evidence=["evidence.txt"])]}
+        with (
+            patch.object(validator, "changed_files", return_value=[
+                "crates/optid/src/main.rs", validator.LEDGER.as_posix()]),
+            patch.object(validator, "_load_base_ledger", return_value=before),
+            patch.object(validator, "load_toml", return_value=after),
+            patch.object(validator, "added_dead_code_allows", return_value=[]),
+        ):
+            self.assertEqual(validator.validate_change("base", ROOT), [])
+            for row in after["package"]:
+                row["status"] = "candidate"
+            self.assertTrue(any("may advance only one package" in e
+                                for e in validator.validate_change("base", ROOT)))
 
 
 if __name__ == "__main__":

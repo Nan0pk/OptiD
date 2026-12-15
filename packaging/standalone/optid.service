@@ -1,0 +1,24 @@
+[Unit]
+Description=OptiD local policy preview (dry run only)
+ConditionPathExists=/proc/pressure/cpu
+After=systemd-udevd.service
+ConditionPathExists=!/run/optid/optid.lock
+
+[Service]
+Type=simple
+DynamicUser=yes
+RuntimeDirectory=optid-preview
+Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/optid-preview/no-system-bus
+ExecStart=/usr/libexec/optid --state-dir /run/optid-preview --config /usr/lib/optid/policy.toml
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes

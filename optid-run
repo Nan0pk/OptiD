@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Standalone, unprivileged front end. Never forward options to the daemon.
+set -euo pipefail
+root=$(dirname "$(readlink -f -- "$0")")
+data=${XDG_DATA_HOME:-$HOME/.local/share}/optid
+link=$HOME/.local/bin/optid-run
+policy=$root/config/optid/policy.toml
+fixtures=crates/optid/tests/fixtures/i2-simulation
+cmd=${1:-observe}
+if (( $# )); then shift; fi
+die() { echo "optid-run: $*" >&2; exit 2; }
+no_args() { (( $# == 0 )) || die "unexpected argument for $cmd: $1"; }
+usage() {
+    cat <<'HELP'
+Usage: optid-run [command]
+  observe [--samples N] [--interval-seconds N]   Read Linux device state (default)
+  preview [--json]          Explain one decision in a temporary directory
+  monitor                   Print successive dry-run decisions until Ctrl+C
+  simulate                  Print the deterministic scenario report (JSON)
+  contracts                 List control limits and implementation states
+  pair-plan [--pairs N --seed N]   Plan benchmark ordering without running loads
+  report DIRECTORY          Summarize existing Rushbench results
+  install | uninstall       Manage a private, per-user installation
+  bundle                    Make a portable Linux archive from source
+No command here applies settings, enables a service or uploads results.
+HELP
+}
+case "$cmd" in
+    -h|--help|help) usage; exit ;;
+    preview) [[ $# == 0 || ( $# == 1 && $1 == --json ) ]] || die 'expected preview [--json]' ;;
+    observe|pair-plan) ;;
+    report) (( $# == 1 )) || die 'expected report DIRECTORY' ;;
+    install|uninstall|bundle|monitor|contracts|simulate) no_args "$@" ;;
+    *) die "unknown command: $cmd (try --help)" ;;
+esac
+[[ $(uname -s) == Linux ]] || die 'Linux is required'
+[[ $data == /* && $link == /* ]] || die 'HOME and XDG_DATA_HOME must be absolute'
+if [[ $cmd == install || $cmd == uninstall ]]; then
+    (( EUID != 0 )) || die 'run as your normal user, without sudo'
+fi
+programs=(optid optctl optid-observe optid-simulation optid-lever-contracts optid-recover rushbench)
+assets=(optid-run LICENSE AUTHORS README.md config/optid/{policy,contracts}.toml "$fixtures/full-system-matrix-v1.json" "$fixtures/.optid-simulation-root-v1")
+if [[ $cmd == uninstall ]]; then
+    [[ ! -L $data && -f $data/.optid-install && $(readlink -- "$link") == "$data/optid-run" ]] ||
+        die 'no matching managed install; leaving files alone'
+    (cd "$data"; sha256sum --quiet -c .optid-install) || die 'installed files changed; preserving them'
+    rm -- "$link"
+    (cd "$data"; rm -- "${assets[@]}" "${programs[@]/#/bin/}" .optid-install
+     rmdir bin config/optid config "$fixtures" crates/optid/tests/fixtures crates/optid/tests crates/optid crates 2>/dev/null || true)
+    rmdir "$data" 2>/dev/null || echo "Kept additional files in $data"
+    exit
+fi
+if [[ -f $root/Cargo.toml ]]; then
+    command -v cargo >/dev/null || die 'install current stable Rust with Cargo and a C linker, or use the prebuilt Linux bundle'
+    bin=$root/target/release
+    build() { (cd "$root"; cargo build --release --locked --target-dir "$root/target" "$@"); }
+    case "$cmd" in
+        observe) build --bin optid-observe ;;
+        preview|monitor) build --bin optid --bin optctl ;;
+        contracts) build --bin optid-lever-contracts ;;
+        pair-plan|report) build --bin rushbench ;;
+        install|bundle) build --workspace ;;
+    esac
+    case "$cmd" in
+        simulate|install|bundle) build -p optid --features test-simulation --bin optid-simulation ;;
+    esac
+else
+    bin=$root/bin
+fi
+copy_bundle() {
+    local out=$1 item
+    for item in "${assets[@]}"; do install -D -m644 "$root/$item" "$out/$item"; done
+    chmod 755 "$out/optid-run"
+    for item in "${programs[@]}"; do install -D -m755 "$bin/$item" "$out/bin/$item"; done
+}
+case "$cmd" in
+    observe) exec "$bin/optid-observe" --config "$policy" "$@" ;;
+    simulate) exec "$bin/optid-simulation" --simulation-root "$root/$fixtures" ;;
+    contracts) exec "$bin/optid-lever-contracts" --list ;;
+    pair-plan) if (( $# == 0 )); then set -- --pairs 6 --seed 42; fi
+               exec "$bin/rushbench" pair-plan "$@" ;;
+    report) exec "$bin/rushbench" report "$1" ;;
+esac
+umask 077
+tmp=$(mktemp -d /tmp/optid-run.XXXXXXXXXX)
+trap 'rm -rf -- "$tmp"' EXIT
+case "$cmd" in
+    preview|monitor)
+        # Isolate both ends. Even optctl could otherwise activate a host service.
+        export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$tmp/no-system-bus"
+        snapshot() {
+            if ! "$bin/optid" --once --state-dir "$tmp" --config "$policy" 2>"$tmp/log"; then
+                cat "$tmp/log" >&2
+                return 1
+            fi
+            # The intentional lack of a bus is normal for this process.
+            sed '/^D-Bus server error: .*Running without D-Bus\.$/d' "$tmp/log" >&2
+            "$bin/optctl" --state-dir "$tmp" status "$@"
+        }
+        if [[ $cmd == preview ]]; then snapshot "$@"; else
+            while :; do snapshot; sleep 2; done
+        fi ;;
+    install)
+        [[ ! -e $link && ! -L $link && ! -e $data && ! -L $data ]] || die "existing install or name collision; refusing to overwrite $link or $data"
+        mkdir -p -- "$(dirname "$link")" "$(dirname "$data")"
+        stage=$(mktemp -d "$data.XXXXXXXX")
+        trap 'rm -rf -- "$tmp" "$stage"' EXIT
+        copy_bundle "$stage"
+        (cd "$stage"; sha256sum "${assets[@]}" "${programs[@]/#/bin/}" > .optid-install)
+        mv -Tn -- "$stage" "$data"
+        [[ ! -e $stage ]] || die 'installation target changed'
+        ln -sT -- "$data/optid-run" "$link"
+        echo "Installed. Run $link preview or $link uninstall" ;;
+    bundle)
+        mkdir -p "$root/dist"
+        name="OptiD-linux-$(uname -m)"
+        copy_bundle "$tmp/$name"
+        tar -C "$tmp" -czf "$root/dist/$name.tar.gz" "$name"
+        (cd "$root/dist"; sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+        echo "$root/dist/$name.tar.gz" ;;
+esac

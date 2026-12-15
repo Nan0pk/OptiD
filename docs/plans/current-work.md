@@ -2,10 +2,8 @@
 
 This file answers one question: **what should an agent work on next?**
 
-The owner-authorized [source-build experiment](source-build-experiment.md) is
-separate OS research/build work. It preserves this Optid selector, package
-dependencies and hardware promotion rules. Its Northstar amendment is a proposal
-for review, not a release or package-completion claim.
+OptiD is maintained independently here. Read the [split record](../ORIGINS.md)
+for the Rush baseline, numbered PRs and scope of inherited proof.
 
 For `optid`, the machine-readable source of truth is
 [`optid-package-status.toml`](optid-package-status.toml). This page is a
@@ -73,10 +71,8 @@ ledger answers which `optid` construction work is active.
 - Read `active_general` and `active_safety` at execution time; do not copy their
   current values into permanent instructions.
 - Work on one coherent package-sized change.
-- Use `bash tools/start-work.sh "short task description"` before editing.
-- Use `bash tools/finish-work.sh --dry-run` before committing.
-- Open a draft pull request; the coordinating agent obtains independent review
-  and merges eligible work under [the agent protocol](../agent-protocol.md).
+- Run the [standalone checks](../../AGENTS.md) before proposing a change.
+- Seek independent review for proof-path changes and any new completion claim.
 - Never self-certify a package as `completed`.
 
 Validate this page with:
