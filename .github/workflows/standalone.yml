@@ -1,7 +1,7 @@
 name: Standalone Linux
 on:
   push:
-    branches: [main, migration/standalone]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -28,7 +28,7 @@ jobs:
         run: |
           python3 tools/validate-current-work.py
           # Initial import has no OptiD ledger on its first parent.
-          if [[ -z "$BASE" || "$BASE" == 0000000000000000000000000000000000000000 || "$BASE" == 68af34c4af63be3629ed5152153701c9d45b85bf || "$BASE" == 29e4145d9c0dadc28b27b84d51b7855a47e9a862 ]]; then
+          if [[ -z "$BASE" || "$BASE" == 0000000000000000000000000000000000000000 || "$BASE" == 68af34c4af63be3629ed5152153701c9d45b85bf ]]; then
             BASE=5d73a3a9277a74694d3162b406aa662076b32adc
           fi
           python3 tools/validate-optid-packages.py --base "$BASE"

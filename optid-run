@@ -79,7 +79,11 @@ case "$cmd" in
     contracts) exec "$bin/optid-lever-contracts" --list ;;
     pair-plan) if (( $# == 0 )); then set -- --pairs 6 --seed 42; fi
                exec "$bin/rushbench" pair-plan "$@" ;;
-    report) exec "$bin/rushbench" report "$1" ;;
+    report)
+        results=$(realpath -e -- "$1")
+        [[ -d $results ]] || die 'report requires a directory'
+        cd "$root"
+        exec "$bin/rushbench" report "$results" ;;
 esac
 umask 077
 tmp=$(mktemp -d /tmp/optid-run.XXXXXXXXXX)
@@ -88,17 +92,36 @@ case "$cmd" in
     preview|monitor)
         # Isolate both ends. Even optctl could otherwise activate a host service.
         export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$tmp/no-system-bus"
-        snapshot() {
-            if ! "$bin/optid" --once --state-dir "$tmp" --config "$policy" 2>"$tmp/log"; then
+        # Ignore a service manager's inherited notification endpoint.
+        unset NOTIFY_SOCKET WATCHDOG_USEC WATCHDOG_PID
+        args=(--state-dir "$tmp" --config "$policy")
+        if [[ $cmd == preview ]]; then
+            if ! "$bin/optid" --once "${args[@]}" 2>"$tmp/log"; then
                 cat "$tmp/log" >&2
-                return 1
+                exit 1
             fi
-            # The intentional lack of a bus is normal for this process.
-            sed '/^D-Bus server error: .*Running without D-Bus\.$/d' "$tmp/log" >&2
+            echo 'Dry run only. Listed actions are proposals.' >&2
             "$bin/optctl" --state-dir "$tmp" status "$@"
-        }
-        if [[ $cmd == preview ]]; then snapshot "$@"; else
-            while :; do snapshot; sleep 2; done
+        else
+            # Keep a single loop so the workload and mode dwell timers advance.
+            "$bin/optid" "${args[@]}" 2>"$tmp/log" &
+            daemon=$!
+            stop_monitor() {
+                kill -TERM "$daemon" 2>/dev/null || true
+                wait "$daemon" 2>/dev/null || true
+                rm -rf -- "$tmp"
+            }
+            trap stop_monitor EXIT
+            trap 'exit 0' INT TERM HUP
+            echo 'Dry run only. Press Ctrl+C to stop.' >&2
+            while kill -0 "$daemon" 2>/dev/null; do
+                if [[ -s $tmp/status ]]; then
+                    "$bin/optctl" --state-dir "$tmp" status
+                fi
+                sleep 2
+            done
+            cat "$tmp/log" >&2
+            exit 1
         fi ;;
     install)
         [[ ! -e $link && ! -L $link && ! -e $data && ! -L $data ]] || die "existing install or name collision; refusing to overwrite $link or $data"

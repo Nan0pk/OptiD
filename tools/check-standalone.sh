@@ -16,6 +16,7 @@ test -f "$out/usr/lib/optid/contracts.toml"
 test -f "$out/usr/lib/systemd/system/optid-apply.service"
 ! grep -Eq -- '--apply|^Conflicts=' "$out/usr/lib/systemd/system/optid.service" || exit 1
 test "$(cat "$out/usr/lib/systemd/system/optid-apply.service")" = "$(cat packaging/systemd/optid-apply.service)"
+repo=$PWD
 cd "$work"
 export HOME="$work/home with spaces" XDG_DATA_HOME="$work/user data"
 run="$work/$archive/optid-run"
@@ -23,6 +24,8 @@ run="$work/$archive/optid-run"
 grep -q 'observability.runtime=' observe.txt
 "$run" preview --json > status.json
 "$run" simulate > sim.json
+"$run" report "$repo/benchmarks/results/2026-06-14" > report.md
+grep -q "Summary Table" report.md
 "$run" contracts > contracts.txt
 test -s contracts.txt
 "$run" pair-plan > pairs.json

@@ -10,7 +10,9 @@ No Rush image, reboot or administrator account is needed for the commands below.
 
 ## Try it
 
-Use Linux with Bash, Git, a current [stable Rust toolchain](https://rustup.rs/)
+[Download and preview without Rust](docs/USAGE.md#choose-how-to-start) with the GitHub CLI on x86-64 Linux.
+
+To build from source, use Linux with Bash, Git, a current [stable Rust toolchain](https://rustup.rs/)
 and a C linker. The first run downloads locked dependencies and builds locally.
 
 ```bash

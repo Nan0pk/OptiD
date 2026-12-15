@@ -1,0 +1,144 @@
+# OptiD on an existing Linux system
+
+## Choose how to start
+
+**From source.** Use Bash, GNU coreutils, a C linker and stable Rust with Cargo.
+The locked zbus dependency needs Rust 1.87 or later. Run
+`./optid-run preview` from the checkout. Cargo fetches the locked crates on
+the first build. Repeated runs reuse the build cache. No Rush checkout,
+D-Bus service or systemd installation is required for a preview.
+
+**Without Rust.** On x86-64 Linux, use the authenticated GitHub CLI to
+download the latest successful main build, check it and run a preview.
+You can also select the **OptiD-linux-x86_64** artifact on the
+[builds page](https://github.com/Nan0pk/OptiD/actions/workflows/standalone.yml).
+
+```bash
+run=$(gh run list -R Nan0pk/OptiD -w standalone.yml -b main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty') &&
+test -n "$run" &&
+dest=$(mktemp -d "$PWD/optid-build.XXXXXXXX") &&
+gh run download "$run" -R Nan0pk/OptiD -n OptiD-linux-x86_64 -D "$dest" &&
+cd "$dest" &&
+sha256sum -c OptiD-linux-x86_64.tar.gz.sha256 &&
+tar -xzf OptiD-linux-x86_64.tar.gz &&
+./OptiD-linux-x86_64/optid-run preview
+```
+
+The checksum detects corruption. Verify the repository, workflow, branch and
+commit independently before trusting a development build. The Linux x86-64
+bundle targets glibc. On other architectures build locally. To prepare a bundle
+for another compatible host, run `./optid-run bundle` in a source checkout and
+take the archive and its checksum from `dist/`. No Rust installation or network
+is needed to run the extracted programs.
+
+## Understand what you see
+
+- `./optid-run observe --samples 3 --interval-seconds 2` reads kernel counters.
+  The first sample establishes a baseline. Later samples can show active and
+  suspended time. Unsupported readings are common in containers and VMs.
+- `./optid-run preview` runs the real policy once in a private temporary directory.
+  It asks the local client to print status. A one-cycle result starts from the
+  initial workload class. Read `workload_reason`, the thermal reasons and the
+  proposed actions together.
+- `./optid-run monitor` keeps the loop alive, so the dwell timers can distinguish
+  a sustained load from a short spike. Run your usual workload, then Ctrl+C.
+  Temporary logs grow during the session and are cleaned up on normal exit.
+- `./optid-run preview --json` emits structured status on stdout.
+  Inspect `boot.apply_armed` and `boot.allowlist_gate_enabled`. The former is
+  false and the latter true. The scope of a proposal can still say `actuate`.
+- `./optid-run contracts` lists the controls and their limits. A listed control
+  alone does not establish that a machine supports it.
+
+Preview and monitor use a private state directory and an unavailable private
+bus address for both daemon and client. Neither can request the host's power
+profile bus name or activate a system service through the normal system bus.
+The wrapper never passes an apply option. No need to stop TLP, TuneD or
+power-profiles-daemon. Avoid running these commands with sudo.
+
+## Keep or remove the tools
+
+Run `./optid-run install` as your normal user. This creates
+`~/.local/bin/optid-run` and a private copy in `$XDG_DATA_HOME/optid`
+(default `~/.local/share/optid`). It refuses to replace an existing installation.
+Try `~/.local/bin/optid-run observe` from anywhere. You can then remove the
+source checkout or extracted archive. For upgrades, uninstall first and run
+install from the new copy.
+
+```bash
+~/.local/bin/optid-run uninstall
+```
+
+Removal checks hashes and preserves unrelated files. If you edited an installed
+file, back up the changes and restore the original before running removal again.
+No service, startup file, package manager or profile is modified.
+
+## Reproduce a decision or compare runs
+
+```bash
+./optid-run simulate > simulation.json
+./optid-run pair-plan --pairs 6 --seed 42 > order.json
+./optid-run report benchmarks/results/2026-06-14 > example-report.md
+```
+
+The report example uses the source checkout's historical data. From an installed
+copy, pass your own results directory. The simulator uses the checked-in matrix
+and its required safety marker. Check `matrix_passed`, `host_write_attempts`
+and each scenario's events. The test feature is built only for the simulation
+executable in the bundle. It is absent from the normal daemon build.
+
+For a physical study define A and B first. For example, A is the existing
+distribution policy and B is a separately validated supervised test setup.
+Keep the kernel, power source, workload and initial thermals comparable.
+Follow the generated AB/BA order. Keep failed probes and missing counters in
+the report. The planner never starts workloads or changes policy. The underlying
+`rushbench run` and `matrix` commands are lab tools that can request pins and
+require energy counters, workload dependencies and a configured daemon.
+Read [the workload design](strategy/mixed-load-workload.md) before interpreting
+latency, energy and throughput together.
+
+For a local thermal observation from a full source checkout with Python 3.11+,
+choose a new output path outside the repository.
+
+```bash
+python3 tools/collect-t1-thermal-proof.py --output "$HOME/optid-thermal-sample" --skip-command-checks
+```
+
+The collector marks this incomplete. It cannot approve a threshold or promote
+hardware. For independent verification, read the [thermal protocol](plans/t1-thermal-cold-verification.md)
+and [evidence boundary](ORIGINS.md). Review reports before sharing them. They
+can reveal hardware or workload details.
+
+## Distribution packaging and privileged controls
+
+`bash tools/stage-system.sh` prints a new directory under `dist/` with a staged
+`usr/` hierarchy. It builds locked default-feature binaries, the policy and
+contracts, D-Bus interface description, service units, license and credits.
+It neither installs onto the running host nor enables any service. Use a
+distribution package manager for a real deployment. Never point a privileged
+service at a user's writable installation.
+
+| Component | Standalone behavior |
+| --- | --- |
+| `optid.service` | Manually started dry-run service with a dynamic user, private state at `/run/optid-preview`, no service conflicts or host D-Bus ownership. It requires CPU pressure support. |
+| `optid-apply.service` | Experimental, disabled by default. Requires the recovery unit. It declares conflicts with TLP, TuneD and power-profiles-daemon. Starting it can stop those services. |
+| `optid-recover.service` | Performs independent transaction recovery. Preserve its ordering, state and watchdog contract. Recovery can write hardware state. |
+| `optctl` | Uses the existing `io.rushlinux.Optid` API first. For a file-only preview, set the bus address as below. |
+| Rush packaging inputs | The inherited recipe, mkosi unit fixtures, udev draft, boot assessment and D-Bus activation file are historical integration material. Do not install them alongside the standalone package. |
+
+For a staged package installed on a test host, inspect an already running
+preview without contacting another daemon.
+
+```bash
+DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/optid-preview/no-system-bus \
+  optctl --state-dir /run/optid-preview status --json
+```
+
+A supervised apply deployment needs a reviewed system-bus policy, exclusive
+control over the selected settings, compatible systemd sandbox paths, working
+recovery, valid hardware evidence and an independent safety review. The packaged
+policy keeps capability sealing in observation mode. The apply unit requests
+changes, and its policy gates can suppress some or all actions. Do not assume
+that every write is blocked just because sealing is in observation mode.
+No auto-activation file or broad D-Bus authorization is installed. Keep
+`/var/lib/optid` intact through recovery. Read the [safety architecture](architecture/optid-d2-amendment.md)
+and the [rollback design](architecture/optid-s3d-recovery-watchdog.md).
