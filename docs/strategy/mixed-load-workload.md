@@ -128,7 +128,7 @@ rushbench run preset=mixed-load-001 --tag=<lever>-<hostname> \
 ```
 
 writes the four artifacts above into `--out`. Both arms are driven by
-[`tools/phase-d-capture.sh`](../../tools/phase-d-capture.sh), which owns the
+[`tools/phase-d-capture.sh`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/tools/phase-d-capture.sh), which owns the
 daemon and service state the two arms must differ in and nothing else.
 
 Unlike `rushbench run --class`, the preset does **not** call `optctl pin` for

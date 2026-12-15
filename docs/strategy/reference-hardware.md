@@ -78,7 +78,7 @@ holds physical access for the benchmark runs, and (c) the baseline distro.
 access.** Every field below is a literal value read from the machine, not a
 suggestion. The defective 2026-06-10 sample from this same laptop stays retired;
 this nomination requires a clean re-capture through
-[`tools/phase-d-capture.sh`](../../tools/phase-d-capture.sh).
+[`tools/phase-d-capture.sh`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/tools/phase-d-capture.sh).
 
 | Field | Value |
 |-------|-------|
