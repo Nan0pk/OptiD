@@ -1,0 +1,872 @@
+schema_version = 2
+updated = "2026-09-08"
+plan = "OPTID-COMPLETION-PLAN.md"
+architecture = "docs/architecture/optid-d2-amendment.md"
+safety_architecture = "D2-fail-passive"
+# Independent cold verification now covers the four foundation packages,
+# the full D2 fail-passive safety sequence, measured-latency contracts,
+# truthful runtime-state observability, and the full-system simulation/fault
+# matrix. T1 remains separately hardware-gated.
+# No package self-certified.
+active_general = "T1"
+active_safety = "D1"
+
+# Provenance: D0 and S1D-S5D come from the D2 amendment; all other packages carry forward the completion plan merged in PR #322.
+
+# Status vocabulary:
+# next           = canonical next package for its lane
+# ready_parallel = independent work may start without displacing either active lane
+# planned        = waits for listed dependencies or an accepted dependent specification
+# candidate      = integrated builder result with runtime paths and tests, awaiting cold verification
+# merged_incomplete = code merged, but the package end state or required proof is missing
+# completed      = linked PR, runtime integration, tests, evidence, and cold-verification receipt are recorded
+# blocked        = a named accepted decision or dependency prevents construction
+# Promotion gates are separate from construction status.
+#
+# A merged PR is not package completion. Comments are not evidence. Dependencies
+# unlock only from `completed`. The validator enforces these rules.
+
+[[package]]
+id = "F1"
+lane = "foundation"
+title = "Freeze capability states and domain configuration"
+status = "completed"
+depends = []
+pr = "332"
+verification_receipt = "docs/plans/optid-verification/f1.toml"
+runtime_entrypoints = [
+  "crates/optid/src/main.rs",
+  "crates/optid/src/policy.rs",
+  "crates/optid/src/decision.rs",
+  "crates/optid/src/action.rs",
+  "crates/optid/src/actuator.rs",
+]
+# Binary-crate exception: `optid` is a `[[bin]]`-only crate, so production paths
+# are `pub(crate)` and cannot be reached from `tests/` integration tests.
+# The F1 behavioral coverage lives inside `crates/optid/src/policy.rs`
+# under `#[cfg(test)] mod f1_tests`. The `acceptance_tests` mapping
+# below names the real `#[test] fn` definitions that live there.
+integration_tests = [
+  "crates/optid/src/policy.rs",
+  "crates/optid/tests/i2_simulation_evidence_cli.rs",
+]
+completion_evidence = [
+  "crates/optid/src/policy.rs",
+  "crates/optid/src/decision.rs",
+  "crates/optid/src/action.rs",
+  "crates/optid/src/actuator.rs",
+]
+[package.acceptance_tests]
+failed_policy_reload_does_not_escalate_domain_modes = "i2_a_failed_policy_reload_never_actuates_a_domain_that_is_switched_off"
+domain_mode_parsing = "f1_domain_mode_serde_accepts_lowercase_off_observe_actuate"
+unknown_field_rejection = "f1_domains_config_rejects_unknown_domain_key"
+systemd_action_domain_gating = "f1_systemd_set_property_is_domain_gated_by_default"
+observe_mode_preserves_would_be_actions = "f1_decide_observe_mode_captures_would_be_action_for_render"
+off_mode_suppresses_actions = "f1_decide_off_mode_suppresses_domain_actions_silently"
+effective_config_in_rendered_status = "f1_decision_render_includes_effective_config_block"
+new_domains_cannot_silently_fail_open = "f1_domain_default_mode_is_fail_closed_for_unknown_domains"
+production_pipeline_policy_to_render = "f1_production_pipeline_policy_to_render"
+production_pipeline_rejects_unknown_domain = "f1_production_pipeline_rejects_unknown_domain"
+
+[[package]]
+id = "F2"
+lane = "foundation"
+title = "Introduce injectable kernel I/O, clock, and event boundaries"
+status = "completed"
+depends = []
+pr = "365"
+verification_receipt = "docs/plans/optid-verification/f2.toml"
+runtime_entrypoints = [
+  "crates/optid/src/main.rs",
+  "crates/optid/src/kernel_io.rs",
+  "crates/optid/src/io_util.rs",
+  "crates/optid/src/actuator.rs",
+  "crates/optid/src/sensors.rs",
+]
+integration_tests = [
+  "crates/optid/src/tests.rs",
+]
+completion_evidence = [
+  "crates/optid/src/kernel_io.rs",
+  "crates/optid/src/kernel_io_impl.rs",
+  "crates/optid/src/tests.rs",
+  "crates/optid/src/tests_impl.rs",
+  "crates/optid/src/io_util.rs",
+  "crates/optid/src/actuator.rs",
+  "crates/optid/src/sensors.rs",
+]
+[package.acceptance_tests]
+production_daemon_consumes_injected_kernel_io = "f2_production_daemon_run_consumes_injected_kernel_io"
+
+[[package]]
+id = "F3"
+lane = "foundation"
+title = "Version observations, decisions, and action outcomes"
+status = "completed"
+depends = ["F1"]
+pr = "369"
+verification_receipt = "docs/plans/optid-verification/f3.toml"
+runtime_entrypoints = [
+  "crates/optid/src/main.rs",
+  "crates/optid/src/envelope.rs",
+  "crates/optid/src/dbus.rs",
+  "crates/optctl/src/main.rs",
+  "packaging/dbus/io.rushlinux.Optid.xml",
+]
+integration_tests = [
+  "crates/optid/src/tests.rs",
+  "crates/optctl/tests/status_cli.rs",
+]
+completion_evidence = [
+  "crates/optid/src/envelope.rs",
+  "crates/optid/src/tests.rs",
+  "crates/optid/tests/fixtures/f3-control-cycle-v2.json",
+  "crates/optctl/tests/status_cli.rs",
+  "docs/architecture/optid-f3-control-cycle-envelope.md",
+]
+[package.acceptance_tests]
+gate_matrix = "f3_gate_matrix_distinguishes_dry_run_observe_off_and_boot_disarm"
+actuator_denials = "f3_actuator_matrix_reports_missing_unsupported_contract_and_allowlist_denials"
+action_outcomes = "f3_actuator_matrix_reports_success_failure_readback_drift_and_redundancy"
+restore_outcomes = "f3_restore_matrix_reports_actual_success_failure_malformed_and_not_applicable"
+observation_outcomes = "f3_observation_matrix_distinguishes_malformed_and_permission_denied_reads"
+production_cycle = "f3_production_daemon_run_writes_one_correlated_versioned_cycle"
+
+[[package]]
+id = "F4"
+lane = "foundation"
+title = "Reconcile complete desired state and restore on transitions"
+status = "completed"
+depends = ["F2", "F3"]
+pr = "371"
+verification_receipt = "docs/plans/optid-verification/f4.toml"
+runtime_entrypoints = [
+  "crates/optid/src/main.rs",
+  "crates/optid/src/reconciler/mod.rs",
+  "crates/optid/src/reconciler/state.rs",
+  "crates/optid/src/reconciler/targets.rs",
+  "crates/optid/src/reconciler/apply.rs",
+  "crates/optid/src/reconciler/restore.rs",
+]
+integration_tests = [
+  "crates/optid/src/reconciler/tests/production.rs",
+  "crates/optid/src/reconciler/tests/systemd.rs",
+  "crates/optid/src/reconciler/tests/unit.rs",
+]
+completion_evidence = [
+  "crates/optid/src/main.rs",
+  "crates/optid/src/reconciler/mod.rs",
+  "crates/optid/src/reconciler/state.rs",
+  "crates/optid/src/reconciler/targets.rs",
+  "crates/optid/src/reconciler/apply.rs",
+  "crates/optid/src/reconciler/restore.rs",
+  "crates/optid/src/reconciler/tests/production.rs",
+  "crates/optid/src/reconciler/tests/systemd.rs",
+  "crates/optid/src/reconciler/tests/unit.rs",
+]
+[package.acceptance_tests]
+production_coalesces_confirmed_value = "f4_production_coalesces_confirmed_value_and_writes_one_change"
+runtime_pm_transition_restores_baseline = "f4_production_runtime_pm_transition_restores_baseline"
+external_drift_is_not_overwritten = "f4_production_external_drift_relinquishes_without_overwrite"
+restart_hydrates_legacy_journal = "f4_restart_hydrates_real_legacy_journal_and_ownership"
+restart_hydrates_typed_vm_state = "f4_restart_hydrates_typed_vm_state_and_restores"
+systemd_property_restore = "f4_systemd_multiple_properties_apply_restore_and_unset"
+systemd_partial_failure_is_independent = "f4_systemd_partial_property_failure_is_typed_and_independent"
+systemd_readback_mismatch_denies_ownership = "f4_systemd_readback_mismatch_never_claims_ownership"
+transition_detection = "f4_transition_detection_covers_ac_workload_mode_and_domain_off"
+malformed_state_fails_closed = "f4_malformed_typed_state_fails_closed"
+partial_runtime_pm_restore_retry = "f4_partial_runtime_pm_restore_retries_confirmed_progress"
+partial_runtime_pm_restore_external_drift = "f4_partial_runtime_pm_restore_does_not_overwrite_external_change"
+unwritten_baseline_mixture_is_drift = "f4_runtime_pm_unwritten_baseline_mixture_is_external_drift"
+unconfirmed_partial_restore_keeps_undo = "f4_unconfirmed_partial_restore_keeps_undo_record"
+failed_restore_watchdog_and_bounded_retries = "f4_restore_failure_withholds_watchdog_through_retry_exhaustion"
+
+[[package]]
+id = "D0"
+lane = "safety"
+title = "Prototype capability sealing and supervisor-managed cold restart"
+status = "completed"
+depends = []
+pr = "366"
+verification_receipt = "docs/plans/optid-verification/d0.toml"
+runtime_entrypoints = [
+  "crates/optid/src/bin/optid-capability-seal-test.rs",
+  "crates/optid/src/capability_seal_test/landlock_syscall.rs",
+  "crates/optid/src/capability_seal_test/seal_test.rs",
+  "packaging/systemd/optid-capability-seal-test.service",
+]
+integration_tests = [
+  "crates/optid/src/bin/optid-capability-seal-test.rs",
+  "crates/optid/src/capability_seal_test/landlock_syscall.rs",
+  "crates/optid/tests/capability_sealing_cli.rs",
+]
+completion_evidence = [
+  "crates/optid/src/bin/optid-capability-seal-test.rs",
+  "crates/optid/src/capability_seal_test/landlock_syscall.rs",
+  "crates/optid/src/capability_seal_test/seal_test.rs",
+  "crates/optid/tests/capability_sealing_cli.rs",
+  "packaging/systemd/optid-capability-seal-test.service",
+  ".github/workflows/capability-sealing-kernel-proof.yml",
+  "docs/plans/capability-sealing-cold-restart-proof.md",
+]
+[package.acceptance_tests]
+abi_one_excludes_newer_rights = "abi_one_excludes_newer_rights"
+abi_two_adds_refer_only = "abi_two_adds_refer_only"
+abi_three_adds_truncate = "abi_three_adds_truncate"
+topology_rebuild_uses_dedicated_status = "topology_rebuild_cli_exits_with_dedicated_status"
+recovery_step_writes_valid_marker = "recovery_step_cli_writes_a_valid_marker"
+recovery_precedes_fresh_capability_construction = "service_orders_recovery_before_fresh_capability_construction"
+invalid_recovery_marker_is_rejected = "invalid_recovery_marker_is_rejected"
+
+[[package]]
+id = "S1D"
+lane = "safety"
+title = "Freeze per-lever rollback, stabilization, and semantic envelopes"
+status = "completed"
+depends = ["D0"]
+pr = "382"
+verification_receipt = "docs/plans/optid-verification/s1d.toml"
+runtime_entrypoints = [
+  "crates/optid/src/bin/optid-lever-contracts.rs",
+  "crates/optid/src/lib.rs",
+  "crates/optid/src/lever_contract.rs",
+]
+integration_tests = [
+  "crates/optid/src/lever_contract.rs",
+  "crates/optid/tests/lever_contract_cli.rs",
+]
+completion_evidence = [
+  "crates/optid/src/lever_contract.rs",
+  "crates/optid/src/bin/optid-lever-contracts.rs",
+  "crates/optid/tests/fixtures/s1d-lever-contracts-v1.toml",
+  "crates/optid/tests/lever_contract_cli.rs",
+  "docs/architecture/optid-d2-amendment.md",
+]
+[package.acceptance_tests]
+all_eleven_contracts_complete = "s1d_registry_contains_all_eleven_complete_lever_contracts"
+fixture_requires_all_fields = "s1d_fixture_requires_every_field_for_every_lever"
+rollback_and_stabilization_are_distinct = "s1d_each_lever_has_exact_rollback_and_distinct_stabilization"
+missing_contract_evidence_denies = "s1d_missing_identity_original_envelope_or_verification_denies_actuation"
+missing_stabilization_evidence_fails_closed = "s1d_missing_stabilization_evidence_fails_closed"
+envelope_tightening_is_monotonic = "s1d_tightening_an_envelope_never_authorizes_a_denied_value"
+current_defaults_and_unknown_values = "s1d_current_defaults_are_allowed_and_unknown_values_fail_closed"
+planned_levers_fail_closed = "s1d_planned_levers_remain_fail_closed_until_their_write_packages_exist"
+production_contract_checker = "s1d_contract_cli_checks_registry_through_production_surface"
+
+[[package]]
+id = "S2D"
+lane = "safety"
+title = "Implement persistent verified write-ahead transactions"
+status = "completed"
+depends = ["F2", "F3", "S1D"]
+pr = "386"
+verification_receipt = "docs/plans/optid-verification/s2d.toml"
+runtime_entrypoints = [
+  "crates/optid/src/main.rs",
+  "crates/optid/src/reconciler/mod.rs",
+  "crates/optid/src/reconciler/apply.rs",
+  "crates/optid/src/reconciler/restore.rs",
+  "crates/optid/src/reconciler/transaction.rs",
+  "crates/optid/src/recovery.rs",
+  "crates/optid/src/bin/optid-recover.rs",
+]
+integration_tests = [
+  "crates/optid/src/reconciler/tests/s2d.rs",
+  "crates/optid/src/reconciler/tests/production.rs",
+  "crates/optid/tests/recovery_cli.rs",
+  "crates/optid/tests/i2_simulation_evidence_cli.rs",
+]
+completion_evidence = [
+  "crates/optid/src/reconciler/transaction.rs",
+  "crates/optid/src/reconciler/apply.rs",
+  "crates/optid/src/reconciler/restore.rs",
+  "crates/optid/src/reconciler/tests.rs",
+  "crates/optid/src/reconciler/tests/production.rs",
+  "crates/optid/src/reconciler/tests/s2d.rs",
+  "crates/optid/src/reconciler/tests/systemd.rs",
+  "crates/optid/src/reconciler/tests/unit.rs",
+  "docs/architecture/optid-s2d-persistent-transactions.md",
+]
+[package.acceptance_tests]
+durable_record_precedes_write = "s2d_durable_record_is_synced_before_production_write"
+full_disk_refuses_mutation = "s2d_full_disk_before_publish_refuses_mutation"
+file_sync_failure_refuses_mutation = "s2d_fsync_failure_refuses_mutation"
+partial_publish_refuses_mutation = "s2d_partial_publish_failure_refuses_mutation"
+crash_window_has_durable_undo = "s2d_prepared_record_covers_crash_before_write"
+write_failure_compensates = "s2d_write_failure_compensates_and_cleans"
+readback_mismatch_compensates = "s2d_readback_mismatch_compensates_and_cleans"
+stale_generation_rejected = "s2d_stale_generation_is_rejected"
+path_reuse_rejected = "s2d_path_reuse_identity_mismatch_is_rejected"
+repeated_compensation_idempotent = "s2d_repeated_compensation_is_idempotent"
+external_drift_relinquishes = "s2d_external_drift_relinquishes_without_overwrite"
+verified_restore_compacts = "s2d_production_commit_then_verified_restore_compacts"
+production_daemon_surface = "s2d_production_daemon_run_uses_persistent_transaction_protocol"
+stable_record_filename = "s2d_record_path_is_stable_across_generations"
+stale_handback_preserves_evidence = "s2d_stale_generation_handback_does_not_compact"
+all_targets_compensated = "s2d_compensation_attempts_every_target_after_one_failure"
+restart_handoff_to_s3d = "f4_restart_hydrates_typed_vm_state_and_restores"
+removed_target_handback = "s2d_removed_target_relinquishes_and_other_targets_restore"
+partial_target_retains_undo = "s2d_missing_runtime_pm_member_keeps_the_whole_undo_record"
+removed_target_stale_generation = "s2d_removed_target_cannot_relinquish_another_generation"
+removed_target_durable_retirement = "s2d_removed_target_sync_failure_preserves_the_undo_record"
+production_hot_removal_recovery = "removed_device_hands_back_before_one_clean_supervised_restart"
+relinquishment_crash_recovery = "recovery_relinquished_records_never_touch_removed_or_replaced_targets"
+invalid_or_unresolved_recovery_record = "recovery_retains_unresolved_or_invalid_records_for_missing_targets"
+
+[[package]]
+id = "S3D"
+lane = "safety"
+title = "Add independent recovery, watchdog, and boot ordering"
+status = "completed"
+depends = ["S2D"]
+pr = "388"
+verification_receipt = "docs/plans/optid-verification/s3d.toml"
+runtime_entrypoints = [
+  "crates/optid/src/bin/optid-recover.rs",
+  "crates/optid/src/recovery.rs",
+  "crates/optid/src/reconciler/supervision.rs",
+  "crates/optid/src/reconciler/apply.rs",
+  "packaging/systemd/optid-recover.service",
+  "packaging/systemd/optid-apply.service",
+]
+integration_tests = [
+  "crates/optid/src/recovery.rs",
+  "crates/optid/src/reconciler/tests/s3d.rs",
+  "crates/optid/tests/recovery_cli.rs",
+  "crates/optid/tests/s3d_systemd.rs",
+]
+completion_evidence = [
+  "crates/optid/src/bin/optid-recover.rs",
+  "crates/optid/src/recovery.rs",
+  "crates/optid/src/reconciler/supervision.rs",
+  "crates/optid/src/reconciler/apply.rs",
+  "crates/optid/src/reconciler/tests/s3d.rs",
+  "crates/optid/tests/recovery_cli.rs",
+  "crates/optid/tests/s3d_systemd.rs",
+  "packaging/systemd/optid-recover.service",
+  "packaging/systemd/optid-apply.service",
+  "recipes/core/optid.toml",
+  "docs/architecture/optid-s3d-recovery-watchdog.md",
+]
+[package.acceptance_tests]
+recovery_restores_and_compacts = "s3d_recovery_restores_intended_value_and_compacts"
+prepared_recovery_is_idempotent = "s3d_recovery_prepared_record_is_idempotent"
+external_drift_relinquishes = "s3d_recovery_drift_relinquishes_without_overwrite"
+identity_reuse_is_rejected = "s3d_recovery_refuses_identity_reuse"
+failed_recovery_retains_record = "s3d_recovery_failure_retains_record"
+repeated_recovery_is_idempotent = "s3d_repeated_recovery_is_idempotent"
+recovery_cli_surface = "s3d_recovery_cli_recovers_before_success_exit"
+minimal_recovery_binary = "s3d_recovery_binary_has_no_policy_or_async_surface"
+healthy_cycle_notifies_watchdog = "s3d_complete_cycle_emits_ready_and_watchdog"
+unsafe_journal_withholds_watchdog = "s3d_journal_failure_withholds_watchdog"
+recovery_precedes_daemon = "s3d_apply_unit_orders_recovery_before_daemon"
+failed_recovery_breaks_restart_loop = "s3d_failed_recovery_prevents_automatic_actuation_restart_loop"
+
+[[package]]
+id = "S4D"
+lane = "safety"
+title = "Move writes to a sealed typed capability table"
+status = "completed"
+depends = ["D0", "F4", "S3D"]
+pr = "390"
+verification_receipt = "docs/plans/optid-verification/s4d.toml"
+runtime_entrypoints = [
+  "crates/optid/src/main.rs",
+  "crates/optid/src/capability_table.rs",
+  "crates/optid/src/actuator.rs",
+  "crates/optid/src/reconciler/restore.rs",
+  "packaging/systemd/optid-apply.service",
+]
+integration_tests = [
+  "crates/optid/src/capability_table.rs",
+  "crates/optid/tests/s4d_systemd.rs",
+]
+completion_evidence = [
+  "config/optid/policy.toml",
+  "crates/optid/src/actuator.rs",
+  "crates/optid/src/capability_seal_test/landlock_syscall.rs",
+  "crates/optid/src/capability_table.rs",
+  "crates/optid/src/kernel_io.rs",
+  "crates/optid/src/main.rs",
+  "crates/optid/src/policy.rs",
+  "crates/optid/src/reconciler/restore.rs",
+  "crates/optid/tests/s4d_systemd.rs",
+  "docs/architecture/optid-s4d-sealed-capabilities.md",
+  "mkosi/mkosi.extra/usr/lib/systemd/system/optid-apply.service",
+  "packaging/systemd/optid-apply.service",
+  ".github/workflows/capability-sealing-kernel-proof.yml",
+]
+[package.acceptance_tests]
+operation_type_mismatch_denied = "s4d_operation_type_mismatch_is_rejected"
+preopened_descriptor_survives_restriction = "s4d_preopened_descriptor_survives_permission_tightening"
+symlink_replacement_denied = "s4d_symlink_path_replacement_is_rejected"
+stale_identity_denied = "s4d_stale_identity_is_rejected"
+removed_device_fails_closed = "s4d_removed_device_fails_closed"
+descriptors_are_cloexec = "s4d_capability_descriptors_are_cloexec"
+topology_change_is_debounced = "s4d_topology_change_is_debounced"
+cold_rebuild_opens_fresh_identity = "s4d_cold_rebuild_opens_fresh_identity"
+supervised_recovery_restart_graph = "s4d_apply_unit_restarts_only_through_supervised_recovery_graph"
+seal_precedes_workers_and_dbus = "s4d_startup_seals_before_any_worker_or_dbus_input"
+handback_precedes_status_75 = "s4d_topology_rebuild_hands_back_before_status_75"
+
+[[package]]
+id = "S5D"
+lane = "safety"
+title = "Add domain circuit breakers and controlled canary re-entry"
+status = "completed"
+depends = ["F3", "F4", "S4D"]
+pr = "392"
+verification_receipt = "docs/plans/optid-verification/s5d.toml"
+runtime_entrypoints = [
+  "crates/optid/src/main.rs",
+  "crates/optid/src/circuit_breaker.rs",
+  "crates/optid/src/reconciler/apply.rs",
+  "crates/optid/src/args.rs",
+]
+integration_tests = [
+  "crates/optid/src/circuit_breaker.rs",
+  "crates/optid/src/args.rs",
+]
+completion_evidence = [
+  "config/optid/policy.toml",
+  "crates/optid/src/args.rs",
+  "crates/optid/src/circuit_breaker.rs",
+  "crates/optid/src/main.rs",
+  "crates/optid/src/policy.rs",
+  "crates/optid/src/reconciler/apply.rs",
+  "docs/architecture/optid-s5d-circuit-breakers.md",
+]
+[package.acceptance_tests]
+threshold_opens_persistent_scope = "s5d_repeated_failure_opens_persistent_scope"
+restart_preserves_open_scope = "s5d_restart_preserves_open_circuit"
+cooldown_requires_recovery = "s5d_cooldown_requires_recovery_before_one_canary"
+canary_success_closes = "s5d_canary_success_closes_circuit"
+canary_failure_reopens = "s5d_canary_failure_reopens_immediately"
+firmware_change_is_independent = "s5d_firmware_change_uses_independent_scope"
+manual_clear_is_root_only = "s5d_manual_clear_requires_root_authorization"
+backward_clock_is_safe = "s5d_backward_clock_jump_never_shortens_cooldown"
+multi_domain_isolation = "s5d_multi_domain_failure_isolation"
+restore_failure_is_scoped = "s5d_restore_failures_open_only_the_affected_domain"
+process_corruption_is_global = "s5d_unknown_process_corruption_forces_global_observe_only"
+production_diagnostic_identity = "s5d_production_gate_emits_scoped_diagnostic_and_firmware_identity"
+clear_cli_is_one_shot = "s5d_clear_commands_are_one_shot_and_mutually_exclusive"
+
+[[package]]
+id = "C1"
+lane = "contracts"
+title = "Model contracts with measured latency and provenance"
+status = "completed"
+depends = ["F1", "F3"]
+pr = "431"
+verification_receipt = "docs/plans/optid-verification/c1.toml"
+# C1's contract model and production allowlist-backed evidence path are complete.
+# Later depth packages may add hardware-derived latency sources, firmware parsing,
+# and active cgroup scope discovery without weakening C1's fail-closed semantics.
+runtime_entrypoints = [
+  "crates/optid/src/main.rs",
+  "crates/optid/src/actuator.rs",
+  "crates/optid/src/contracts.rs",
+  "crates/optid/src/latency.rs",
+  "crates/optid/src/allowlist.rs",
+]
+integration_tests = [
+  "crates/optid/src/tests_impl.rs",
+  "crates/optid/src/contracts.rs",
+  "crates/optid/src/latency.rs",
+]
+completion_evidence = [
+  "crates/optid/src/latency.rs",
+  "crates/optid/src/contracts.rs",
+  "crates/optid/src/actuator.rs",
+]
+[package.acceptance_tests]
+max_composition = "c1_compose_max_takes_the_slowest_component"
+composition_keeps_weakest_confidence = "c1_compose_max_keeps_the_weakest_confidence"
+unknown_component_poisons_composition = "c1_compose_max_is_unknown_if_any_component_is_unknown"
+empty_composition_is_unknown = "c1_compose_max_of_nothing_is_unknown"
+stale_firmware_cache = "c1_stale_firmware_cache_invalidates_the_estimate"
+unreadable_firmware_invalidates_pin = "c1_unreadable_firmware_invalidates_a_pinned_estimate"
+per_cgroup_override = "c1_contract_book_parses_per_cgroup_overrides"
+inactive_scope_does_not_apply = "c1_inactive_scope_override_does_not_apply"
+multiple_active_contracts = "c1_multiple_active_contracts_compose_to_the_strictest"
+override_cannot_relax_the_floor = "c1_a_looser_override_cannot_relax_the_class_floor"
+contracts_mode_defaults_to_enforce = "c1_contracts_mode_defaults_to_enforce_and_parses_observe"
+observe_never_relaxes_a_real_write = "c1_observe_mode_reports_but_never_relaxes_a_real_write"
+boundary_equality = "c1_boundary_equality_permits_exactly_at_the_floor"
+denial_reason_strings = "c1_denial_reason_names_the_provenance_and_the_floor"
+unknown_reason_rejects_lookalikes = "c1_unknown_denial_reason_rejects_the_two_lookalike_values"
+tightening_never_authorizes_deeper = "c1_property_tightening_a_floor_never_authorizes_a_deeper_state"
+unknown_denies_at_every_floor = "c1_property_unknown_is_denied_at_every_floor"
+production_pipeline_permits_on_evidence = "c1_production_runtime_pm_permits_on_verified_allowlist_latency"
+production_pipeline_denies_above_floor = "c1_production_runtime_pm_denies_when_evidence_exceeds_floor"
+production_unverified_entry_is_not_evidence = "c1_production_unverified_entry_latency_is_not_evidence"
+production_firmware_pin_denies_until_readable = "c1_production_firmware_pinned_entry_denies_until_revision_is_readable"
+production_entry_without_latency_denies = "c1_production_entry_without_latency_still_denies"
+
+[[package]]
+id = "E1"
+lane = "events"
+title = "Replace the fixed sleep with a real event reactor"
+status = "planned"
+depends = ["F2"]
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "O1"
+lane = "observability"
+title = "Add truthful runtime-state observability"
+status = "completed"
+depends = ["F2", "F3"]
+pr = "450"
+verification_receipt = "docs/plans/optid-verification/o1.toml"
+# Ownership boundary (maintainer direction on PR #450): observability is split
+# from the control-loop proof surface. The reporter is its own read-only
+# binary, so a diagnostic never edits crates/optid/src/main.rs, crates/optctl,
+# or any safety file, and therefore cannot stale the cold receipts of the
+# foundation, safety, contract, and simulation packages. The F3 machine JSON
+# schema is unchanged and no actuation path is touched.
+#
+# Known gap for the cold verifier — not claimed as done: the completion plan's
+# desired end state surfaces this report through `optctl status`. That surface
+# is deliberately not wired here, because crates/optctl/src/main.rs is a
+# declared F3 proof path and wiring it would reintroduce the receipt churn this
+# split exists to prevent. Choosing when to pay that cost is the maintainer's
+# call, not the builder's.
+#
+# Repair round after the first cold verification failed
+# (docs/inbox/2026-09-04-o1-cold-verification-findings.md, PR #453). Three
+# defects of one class — the reporter trusted docs/research/0018 about the
+# kernel interface instead of the kernel — plus the fixture that hid them:
+#   1. Read `/sys/class/wakeup/wakeupN/total_time`, a debugfs column name that
+#      is not a sysfs file. All 57 wakeup sources on real hardware degraded to
+#      `unsupported`. Now reads `total_time_ms`.
+#   2. `power/runtime_status = unsupported` is the kernel's documented answer
+#      for a device with no runtime PM, not corruption. 53 of 85 devices were
+#      labelled `malformed`. Now a distinct `NotApplicable` observation.
+#   3. Found during the repair, same class: `runtime_active_time` and
+#      `runtime_suspended_time` are milliseconds, not the microseconds
+#      docs/research/0018 claimed, so every `_delta_us` was 1000x too small.
+#      Measured on hardware — a 2 s sampling interval reported 2005 us. All
+#      three kernel millisecond counters now convert once at the read.
+# The hand-written fixture asserted the same wrong layout as the code, which is
+# why a green suite reached `candidate`. It is now pinned to a real capture
+# (tools/capture-o1-sysfs.sh, crates/optid/tests/fixtures/), and the production
+# binary is asserted against the live kernel it runs on.
+#
+# Fresh independent verification is recorded by PR #468 and the receipt above.
+runtime_entrypoints = [
+  "crates/optid/src/bin/optid-observe.rs",
+  "crates/optid/src/runtime_observability.rs",
+]
+integration_tests = [
+  "crates/optid/src/runtime_observability.rs",
+  "crates/optid/tests/o1_runtime_status.rs",
+]
+completion_evidence = [
+  "crates/optid/src/runtime_observability.rs",
+  "crates/optid/tests/o1_runtime_status.rs",
+]
+[package.acceptance_tests]
+config_defaults_and_off_mode = "o1_runtime_mode_defaults_to_observe_and_parses_off"
+deterministic_full_snapshot = "o1_mock_full_state_snapshot_is_deterministic"
+monotonic_counter_deltas = "o1_monotonic_counters_produce_real_deltas"
+reset_or_wrap_handling = "o1_counter_reset_or_wrap_never_becomes_a_huge_delta"
+disappearing_devices_are_stale = "o1_disappearing_devices_are_reported_stale"
+error_states_are_distinct = "o1_permission_error_is_distinct_from_unsupported_and_malformed"
+nonadvancing_clock_is_stale = "o1_nonadvancing_clock_marks_snapshot_stale_and_suppresses_deltas"
+off_mode_has_zero_runtime_reads = "o1_off_mode_performs_no_runtime_reads"
+production_status_surface = "o1_production_status_surfaces_runtime_observability"
+production_off_mode = "o1_production_off_mode_reports_zero_runtime_reads"
+wakeup_total_time_unit = "o1_wakeup_total_time_comes_from_the_kernel_ms_file_in_microseconds"
+runtime_pm_residency_unit = "o1_runtime_pm_residency_is_converted_from_kernel_milliseconds"
+unsupported_state_is_not_malformed = "o1_unsupported_runtime_status_is_not_applicable_not_malformed"
+captured_real_kernel_layout = "o1_captured_real_sysfs_layout_reports_no_read_failure"
+fixture_matches_real_kernel = "o1_synthetic_fixture_uses_only_file_names_the_real_kernel_exports"
+live_kernel_surfaces_are_not_degraded = "o1_production_reports_real_kernel_surfaces_without_degrading_them"
+inaccessible_pm_qos_ancestor = "o1_pm_qos_inaccessible_ancestor_is_permission_denied"
+runtime_pm_qos_errors = "o1_runtime_pm_qos_read_failures_are_not_observed"
+unavailable_actual_brightness = "o1_missing_actual_brightness_is_not_requested_brightness"
+production_pm_qos_errors = "o1_production_pm_qos_preserves_kernel_read_errors"
+
+[[package]]
+id = "O2"
+lane = "observability"
+title = "Discover cgroup v2 scopes and compute resource pull"
+status = "planned"
+depends = ["F2", "F3"]
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "X1"
+lane = "context"
+title = "Define and secure the session-context bridge"
+status = "planned"
+depends = ["F3", "O2"]
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "X2"
+lane = "context"
+title = "Implement compositor backends and correct GameMode"
+status = "planned"
+depends = ["X1"]
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "D1"
+lane = "depth"
+title = "Complete runtime PM as a reconciled domain"
+status = "next"
+depends = ["C1", "F4", "O1", "S2D", "S3D", "S4D", "S5D"]
+pr = ""
+blocking_reason = "Current state: the reconciler's runtime-PM precheck (crates/optid/src/actuators/runtime_pm.rs, actuation_precheck, called from crates/optid/src/reconciler/apply.rs) classifies each candidate device and admits five classes -- network, storage, camera, audio and input -- only when that class's live-use check finds no evidence of use and power/runtime_status reads as a stable active or suspended value. Unknown, composite and other-classified devices are denied outright, and a missing, unsupported, mid-transition or unrecognised runtime_status denies. How it got here: PR #469 added typed runtime-PM classification and routed the existing carrier/wakeup predicates through it. PR #471 made the actuator fail closed on an unknown class. PR #481 added the fail-closed precheck and its runtime_status rules. Storage (PR #483): the kernel's own runtime-PM reference count at power/runtime_usage (Documentation/power/runtime_pm.rst; exposed by Rush's own kernel build, CONFIG_PM_ADVANCED_DEBUG=y in distro/kernel/default-adaptive.config), read directly from the classified device, chosen over bus-specific block I/O counters that this module has no verified uniform traversal for. Missing, unreadable, unparseable or nonzero denies (StorageLiveUseEvidenceUnavailable / StorageInUse). The same check is re-read as a second, direct-call guard inside the actuator's write path. Camera (PR #485): a camera bound to a V4L2 driver exposes a `video4linux/videoN` child under its own device directory naming `/dev/videoN`; the check scans every process's open file descriptors under `/proc/<pid>/fd` for that node. A missing or ambiguous (more than one `videoN`) mapping denies (CameraLiveUseEvidenceUnavailable); an open descriptor denies (CameraInUse). An unreadable `/proc/<pid>/fd` fails the whole check closed, except `NotFound` (the process exited mid-scan and holds nothing), which skips that pid; the same rule applies to each fd's link target. Audio (PR #486): an ALSA-bound device publishes `sound/cardN` under its own directory (confirmed against `sound/core/sound.c` and cross-checked against real `udevadm`/`aplay` output, not by listing a live directory), naming one `controlC<N>` and one `pcmC<N>D<M>p`/`c` per substream; the same scan, generalised to a set of nodes (`device_in_use_by_any_process`), checks all of them, and an open control node counts the same as an open PCM node. A missing `sound/`, more than one `cardN`, or no recognised node denies (AudioLiveUseEvidenceUnavailable); an open node denies (AudioInUse). Input (PR #487): input devices are classified only as USB HID (0x03) interfaces or devices; PS/2, I2C-HID and other buses stay unknown and denied. The sysfs shape was checked against mainline kernel source, not real hardware, because this workspace has none: `usbhid` creates a HID device named `BBBB:VVVV:PPPP.IIII` as the interface's child, `hid-input` parents each input device to it, and the driver core's glue-directory rule (`get_device_parent()` in `drivers/base/core.c`) places it at `<interface>/<hid-device>/input/inputN`, with evdev/mousedev/joydev nodes `eventN`/`mouseN`/`jsN` directly under `inputN` and named `/dev/input/<name>`; a driver registering directly on the interface gives `<interface>/input/inputN`, and both shapes are read. Every node of every `inputN` is checked, plus `hidraw/hidrawN` (`/dev/hidrawN`) and `usbmisc/hiddevN` (`/dev/usb/hiddevN`), and `/dev/input/mice` counts as use of any device with a `mouseN` node. Because an input device can also be held open inside the kernel with no file descriptor, two further rules refuse. First, each HID device's bound driver is read from its `driver` symlink, and anything other than `hid-generic` denies as InputBoundToUnverifiedDriver: device-specific drivers such as hid-playstation, hid-steam, hid-nintendo and hid-logitech-hidpp call `hid_hw_open()` when they attach and keep the device open, leaving no handler, LED folder or file descriptor; the direct `<interface>/input/inputN` shape comes from a non-HID USB driver and is refused the same way; a missing or unreadable `driver` link denies as evidence-unavailable. Second, the check denies as InputInUseByKernelHandler when any `inputN` has an `inputN::<led>` folder (created by input-leds only after it opens the device) or when `/proc/bus/input/devices` lists any handler other than evdev, mousedev or joydev for it (the console keyboard handler `kbd`, `leds`, `sysrq`, `rfkill`, `apm-power` and any unrecognised name all open the device in their connect function). It denies as InputLiveUseEvidenceUnavailable when no `inputN` is found (hidraw or hiddev nodes alone do not count), an `inputN` has no recognised node or two of the same kind, a mapping directory exists but cannot be read, `/proc/bus/input/devices` is unreadable or does not list each input device exactly once with an `H:` line, or the fd scan cannot finish; any open node denies as InputInUse. A whole USB device node is refused rather than traversed; its interface nodes are evaluated on their own. Many devices will be refused: on a normal desktop or console machine most keyboards, because the console keyboard handler binds to every device with ordinary key codes; Logitech HID++ mice and receivers, because they use hid-logitech-hidpp; game controllers with their own driver (PlayStation, Nintendo, Steam and others); and anything the session holds open. That is the intended fail-closed result until per-device evidence exists. Not detected: `usbhid`'s HID_QUIRK_ALWAYS_POLL makes the kernel keep polling a quirk-listed device with no open at all, and sysfs shows no sign of it, so a hid-generic device carrying that quirk is not refused on that account. Direct-call guard: the actuator's own write path (crates/optid/src/actuator.rs) now re-runs the same live-use check for storage, camera, audio and input through runtime_pm::live_use_block, and refuses composite and other-classified devices outright as the precheck does, so a write reached by a call site that skipped the reconciler's precheck is refused on the same evidence; network keeps its separate carrier guard and unknown devices the separate class-unknown guard. Each refusal has its own outcome reason code. tests_impl.rs has actuator-level refusal tests for camera, audio and input without a driver mapping, an other-class interface, and a composite USB headset (audio plus buttons interfaces); each fails with its part of the guard removed. The in-use refusals at this level depend on the real /proc and are covered by the precheck's unit tests instead. Actuator tests that exercise journalling, rollback, context changes and the C1 permit path now use an idle PCI storage controller (power/runtime_usage = 0), a class production would write to, because the guard correctly refuses their former USB keyboard or vendor-class fixtures. A camera, audio or input action now scans every process's open file descriptors twice, once in the precheck and once in the actuator. Per-device delay: a runtime_pm allowlist entry may now record autosuspend_delay_ms, the idle delay the device was verified with (research 0009 section 1.8; schema in crates/optid/data/allowlist.toml). The daemon (crates/optid/src/main.rs, through Decision::select_runtime_pm_delays in crates/optid/src/decision.rs, Actuator::select_runtime_pm_delay and runtime_pm::select_autosuspend_delay) replaces the policy's fixed 2000 ms proposal with that value once per cycle, when the device's entry is verified and allows the device, before the status report is rendered, the public outcomes are built and the circuit breaker plans, and it does so for observe-mode would-be actions as well; the chosen value is the one shown in the status file's actions and would_act lines and in status.json, and the one journalled, written and read back. The reconciler (reconciler/apply.rs, and reconciler/targets.rs for prepare_cycle) makes the same choice again as a second guard for callers that skip that step. When no verified per-device value exists (allowlist gate disabled, hardware ID unreadable, no entry, a deny entry, an unverified entry, or a verified entry with no delay) the fixed 2000 ms is kept, and the logged reason for the write says it is the fallback and which evidence was missing. A verified entry whose delay lies outside the runtime-PM lever envelope (0 to 3600000 ms, crates/optid/src/lever_contract.rs) is refused: the action leaves the planned and observe-mode lists, the status file lists it under refused_actions with the reason, status.json reports its desired value as refused rather than 2000, and the reconciler's second guard refuses it before any transaction is prepared. build.rs rejects such a value, or a delay on any other domain, in the seeded file, using its own copy of the bounds, which a test checks against the lever contract. The seeded allowlist records no delays, so with today's data every write still uses the labelled fallback. The actuator's direct-call path writes whatever delay its caller passes; only the reconciler selects. What remains: no real device has a verified delay recorded yet, the fallback is still a fixed number rather than evidence, and research-only class delay guesses are not production policy. Remaining diagnostic follow-up from PR #489: a refused delay is reported with the generic gate-denied reason code rather than a code of its own, and it is checked before the live-use check, so a device that is both in use and carries a bad delay is reported only for the delay. Override loading now warns and reports partial for autosuspend_delay_ms outside the runtime_pm domain or its lever contract. This disables dynamic writes. The entry stays visible for diagnosis and cannot authorize writes through the allowlist gate. The actuator's own class-unknown check from PR #471 is kept as a second guard. D1 remains next, not candidate: verified per-device delay values for real devices, final reconciled-gate wiring, and the complete D1 acceptance matrix are still required, and none of the sysfs shapes above has been confirmed on real hardware."
+completion_evidence = [
+  "crates/optid/src/actuators/runtime_pm.rs",
+  "crates/optid/src/reconciler/apply.rs",
+  "crates/optid/src/reconciler/targets.rs",
+  "crates/optid/src/main.rs",
+  "crates/optid/src/decision.rs",
+  "crates/optid/src/actuator.rs",
+  "crates/optid/src/allowlist.rs",
+  "crates/optid/src/envelope.rs",
+]
+
+[[package]]
+id = "D2"
+lane = "depth"
+title = "Complete storage depth control, including NVMe APST"
+status = "ready_parallel"
+depends = ["C1", "F4", "O1", "S2D", "S3D", "S4D", "S5D"]
+pr = ""
+blocking_reason = "PR #482 adds a first, deliberately partial slice of the storage depth control package: a pure-function module (crates/optid/src/actuators/nvme_apst.rs) that parses the NVMe Identify Controller data structure into Power State Descriptors (PSDs) and the APST-supported (APSTA) attribute, and builds the Autonomous Power State Transition (Feature ID 0x0C) Set Features table from those PSDs. It consumes raw Identify-command byte buffers, never parsed nvme-cli text, per the package's own recommendation, and every test input is a synthetic fixture built in the module's own tests -- no real device is read. The module is gated behind #[cfg(test)] in crates/optid/src/actuators/mod.rs because nothing outside its tests calls it yet. This does not move the package forward: it is not wired into the reconciler, the sealed capability table, or actuator.rs's write path; it issues no ioctl and touches no real hardware; it does not implement the PCIe ASPM/SATA ALPM changes that already exist separately in actuator.rs; and it does not implement the HDD/CNVi/active-IO guards, firmware-revision gating, rollback-on-transition, or hardware promotion evidence the full acceptance matrix requires. Status stays ready_parallel until a later slice does that integration work and a cold verifier confirms it."
+completion_evidence = []
+
+[[package]]
+id = "D3"
+lane = "depth"
+title = "Finish backlight ownership and add the display bridge"
+status = "planned"
+depends = ["C1", "F4", "O1", "S2D", "S3D", "S4D", "S5D", "X1"]
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "D4"
+lane = "depth"
+title = "Add conservative dGPU runtime PM and keep MUX advisory"
+status = "planned"
+depends = ["D1"]
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "D5"
+lane = "depth"
+title = "Keep memory ownership with the correct component"
+status = "planned"
+depends = ["C1", "F4", "S2D", "S3D"]
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "T1"
+lane = "thermal"
+title = "Build thermal sensing and a pure budget model"
+status = "merged_incomplete"
+# Canonical plan modularity: T1 depends on F2–F3 (OPTID-COMPLETION-PLAN.md §T1).
+depends = ["F2", "F3"]
+pr = "334"
+blocking_reason = "T1 thermal sensing and budget modelling are production-wired and ADR 0026 threshold policy is accepted, but completion still requires the bounded physical cold-hardware collection in docs/plans/t1-thermal-cold-verification.md against the current declared proof paths. Earlier collection bundles predate subsequent verifier-driven thermal.rs repairs and are stale. No verification receipt exists at docs/plans/optid-verification/t1.toml, so T2 remains locked."
+runtime_entrypoints = [
+  "crates/optid/src/main.rs",
+  "crates/optid/src/sensors.rs",
+  "crates/optid/src/policy.rs",
+  "crates/optid/src/thermal.rs",
+  "crates/optid/src/decision.rs",
+]
+integration_tests = [
+  "crates/optid/src/thermal.rs",
+]
+completion_evidence = [
+  "crates/optid/src/thermal.rs",
+  "crates/optid/src/sensors.rs",
+]
+[package.acceptance_tests]
+sensor_discovery_hwmon = "discover_hwmon_cpu_temp"
+sensor_discovery_acpi_thermal_zone = "discover_acpi_thermal_zone"
+fan_discovery = "discover_fan_rpm"
+thermal_budget_unavailable_without_sensors = "thermal_budget_unavailable_without_sensors"
+thermal_budget_linear_derating = "thermal_budget_linear_derating"
+thermal_budget_monotonic = "thermal_budget_derating_never_decreases_as_temperature_rises"
+hysteresis_via_previous = "two_iterations_hysteresis_via_previous"
+collect_off_skips_observation = "collect_off_skips_observation"
+snapshot_off_skips_thermal_zone_discovery = "snapshot_off_skips_thermal_zone_discovery_and_thermal_c"
+collect_config_changes_results = "collect_config_changes_results"
+render_includes_sensor_state = "render_includes_sensor_state_ratio_reasons"
+deterministic_ordering = "deterministic_ordering"
+production_pipeline_collect_to_render = "t1_production_pipeline_collect_to_render"
+production_pipeline_off_mode_zero_thermal_reads = "t1_production_pipeline_off_mode_zero_thermal_reads"
+adr0026_no_die_signal_is_unavailable = "t1_conformance_no_die_signal_is_unavailable_despite_other_temps"
+adr0026_generic_zones_are_not_die_signals = "t1_conformance_acpitz_and_ordinal_channels_are_not_die_signals"
+adr0026_distinct_packages_survive_dedup = "t1_conformance_distinct_packages_with_same_label_survive_dedup"
+adr0026_mapped_alias_collapses = "t1_conformance_mapped_alias_collapses_deterministically"
+adr0026_tdie_preferred_tctl_named = "t1_conformance_tdie_preferred_over_tctl_in_provenance"
+adr0026_faulted_alarmed_never_cool = "t1_conformance_faulted_and_alarmed_readings_never_yield_cool"
+adr0026_ambient_is_not_skin = "t1_conformance_ambient_does_not_activate_skin_limit"
+adr0026_invalid_thresholds_fail_closed = "t1_conformance_invalid_thresholds_fail_closed"
+adr0026_policy_load_fails_closed = "t1_conformance_policy_load_rejects_out_of_range_thermal_threshold"
+adr0026_previous_temp_not_reused = "t1_conformance_previous_temperature_is_not_reused_as_current"
+adr0026_max_aggregation_order_independent = "t1_conformance_maximum_aggregation_is_order_independent"
+adr0026_low_crit_fails_closed = "t1_conformance_low_crit_fails_closed_instead_of_inventing_a_range"
+adr0026_core_does_not_replace_package_provenance = "t1_conformance_core_maximum_does_not_replace_package_provenance"
+adr0026_skin_needs_a_labelled_channel = "t1_conformance_skin_requires_a_labelled_channel_not_a_chip_name"
+adr0026_alarm_survives_unreadable_temp = "t1_conformance_alarm_survives_an_unreadable_temperature"
+adr0026_policy_temp_never_non_die = "t1_conformance_policy_facing_temperature_never_comes_from_a_non_die_source"
+adr0026_die_eligibility_is_driver_scoped = "t1_conformance_die_eligibility_is_driver_scoped_not_label_scoped"
+adr0026_collapse_keeps_max_and_alarm = "t1_conformance_duplicate_collapse_keeps_the_maximum_and_the_alarm"
+adr0026_nodes_without_device_link_distinct = "t1_conformance_hwmon_nodes_without_a_device_link_stay_distinct"
+adr0026_status_records_effective_thresholds = "t1_conformance_status_records_the_effective_thresholds"
+adr0026_collapse_records_raised_value = "t1_conformance_collapse_records_where_a_raised_value_came_from"
+adr0026_same_type_zones_stay_distinct = "t1_conformance_same_type_zones_without_device_link_stay_distinct"
+adr0026_alarm_anywhere_defeats_headroom = "t1_conformance_alarm_anywhere_defeats_a_full_headroom_claim"
+
+[[package]]
+id = "T2"
+lane = "thermal"
+title = "Add powercap discovery and PI simulation"
+status = "planned"
+depends = ["T1"]
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "T3"
+lane = "thermal"
+title = "Promote PL1 actuation behind all safety gates"
+status = "planned"
+depends = ["C1", "S2D", "S3D", "S4D", "S5D", "T2"]
+promotion = "matching_hardware_evidence"
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "R1"
+lane = "research"
+title = "Resolve telemetry ownership and extract stable parsers"
+status = "ready_parallel"
+depends = []
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "R2"
+lane = "research"
+title = "Specify remaining platform primitives before implementation"
+status = "ready_parallel"
+depends = []
+pr = ""
+# The written implement/defer/reject disposition R2 asks for exists as
+# docs/research/0022-platform-primitives-disposition.md: every paper-0001
+# primitive is mapped to an existing package, deferred, or rejected with a
+# rationale, and the paper's own closing section declines to promote R2 because
+# acceptance is a maintainer decision.
+#
+# As of 2026-09-04 that paper also carries hardware evidence. It previously
+# recorded "No new hardware measurement was performed"; every disposition a
+# single Intel laptop can settle has now been checked unprivileged on the
+# nominated laptop slot, four rows are confirmed, five are corrected, and three
+# of the paper's five open questions are answered. Two findings that surfaced
+# during that check belong to other packages and were deliberately not repaired
+# here, because R2's packet forbids bundling unrelated writes:
+# docs/inbox/2026-09-04-c1-competing-daemon-coverage.md (C1/F1), and the O1 rows
+# whose observability promises need narrowing to what an unprivileged reader can
+# see.
+#
+# R2 stays `ready_parallel`, not `candidate`: it ships no code, so it has no
+# acceptance tests to map, and the ledger reserves proof statuses for packages
+# that do. What it needs next is a maintainer accepting or rejecting the
+# disposition, plus a second Intel host and one Meteor Lake or later host for
+# the rows this laptop cannot close.
+completion_evidence = [
+  "docs/research/0022-platform-primitives-disposition.md",
+]
+
+[[package]]
+id = "R3"
+lane = "research"
+title = "Run feasibility gates for render scaling and ALS"
+status = "ready_parallel"
+depends = []
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "I1"
+lane = "integration"
+title = "Make diagnostics and configuration friction-free"
+status = "planned"
+depends = ["F3"]
+pr = ""
+completion_evidence = []
+
+[[package]]
+id = "I2"
+lane = "integration"
+title = "Build the full-system simulation and fault matrix"
+status = "completed"
+depends = ["F3", "F4"]
+pr = "435"
+verification_receipt = "docs/plans/optid-verification/i2.toml"
+runtime_entrypoints = [
+  "crates/optid/Cargo.toml",
+  "crates/optid/src/bin/optid-simulation.rs",
+  "crates/optid/src/simulation.rs",
+  "crates/optid/src/main.rs",
+  "crates/optid/src/sim_evidence/mod.rs",
+]
+integration_tests = [
+  "crates/optid/tests/i2_simulation_cli.rs",
+  "crates/optid/tests/i2_simulation_evidence_cli.rs",
+]
+completion_evidence = [
+  "crates/optid/src/simulation.rs",
+  "crates/optid/tests/i2_simulation_cli.rs",
+  "crates/optid/tests/fixtures/i2-simulation",
+  "crates/optid/src/sim_evidence/mod.rs",
+  "crates/optid/tests/i2_simulation_evidence_cli.rs",
+  "release/evidence/optid-simulated-evidence/2026-08-29",
+]
+[package.acceptance_tests]
+deterministic_complete_matrix = "i2_complete_matrix_matches_declared_results_and_is_deterministic"
+required_modes_faults_and_controls = "i2_matrix_contains_every_required_mode_event_and_control"
+complete_action_receipts = "i2_every_action_receipt_records_all_four_values"
+test_only_no_host_write_surface = "i2_simulation_module_has_no_host_write_or_process_surface"
+bundle_to_fixture_round_trip = "i2_bundle_round_trip_preserves_typed_failure_and_redacts_machine_data"
+undeclared_domain_and_expected_result_rejection = "i2_manifest_rejects_undeclared_domains_and_expected_result_drift"
+production_cli_entrypoint = "i2_production_cli_runs_the_complete_simulation_matrix"
+real_root_and_mutation_flag_rejection = "i2_simulation_rejects_real_root_and_mutation_flags"
+symlink_escape_rejection = "i2_simulation_rejects_symlink_roots_and_inputs"
+contained_deterministic_controlled_matrix = "i2_evidence_matrix_is_contained_deterministic_and_controlled"
+evidence_receipts_and_unsupported_controls = "i2_evidence_receipts_record_all_four_values_and_never_pass_an_inert_control"
+evidence_root_rejection = "i2_evidence_rejects_an_unsafe_or_unmarked_root"
+evidence_symlink_root_rejection = "i2_evidence_rejects_a_symlinked_root"
+
+[[package]]
+id = "I3"
+lane = "integration"
+title = "Integrate and promote without turning hardware into a build gate"
+status = "planned"
+depends = ["I1", "I2"]
+promotion = "matching_hardware_evidence"
+pr = ""
+completion_evidence = []
+
+[[excluded]]
+id = "sched_ext"
+status = "spec_blocked"
+root = "docs/SPEC-northstar.md:207-212"
+reason = "No work package may start until WP-B1 evidence exists and governing authority changes."

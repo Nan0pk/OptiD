@@ -1,0 +1,30 @@
+# Independent cold-verification receipt for S2D.
+# Previous receipts and builder recertifications remain preserved in Git history.
+
+schema_version = 1
+package = "S2D"
+implementation_pr = 386
+verification_pr = 447
+verified_commit = "b673c0e185639c556a69e88e806ed11946f526d1"
+verifier = "Independent ChatGPT GitHub verifier; GitHub Actions ubuntu-24.04"
+result = "pass"
+workflow_run = 33332810449
+workflow_job = 99314354620
+
+commands = [
+  "PR Gate run 33332810449 job 99314354620: cargo fmt --all -- --check -> PASS",
+  "PR Gate run 33332810449 job 99314354620: cargo test --workspace -> PASS; optid main 548 passed and recovery integration suites passed",
+  "PR Gate run 33332810449 job 99314354620: cargo test -p optid --features test-simulation --test i2_simulation_evidence_cli -> PASS; 6 passed including hot-removal handback and controlled restart",
+  "PR Gate run 33332810449 job 99314354620: cargo clippy --workspace --all-targets -- -D warnings -> PASS",
+  "PR Gate run 33332810449 job 99314354620: cargo check --workspace --all-targets --all-features -> PASS",
+  "PR Gate run 33332810449 job 99314354620: python3 tools/validate-optid-packages.py --base 99069058ede92065083c39e408b7803b6aca0f8c -> PASS",
+]
+
+runtime_proofs = [
+  "Every mapped S2D transaction test passed, covering durable prepare-before-write ordering, fsync/full-disk/publish failures, readback mismatch, compensation, stale generations, identity reuse, external drift, verified restore, and production daemon integration.",
+  "Removed-target and partial-runtime-PM cases preserved the durable undo record when required, relinquished only the affected generation, and did not overwrite replacement or externally changed targets.",
+  "Independent recovery CLI cases retained unresolved or invalid records and refused to touch removed or replaced targets; simulated hot removal handed back before one clean supervised restart.",
+  "The exact verified commit differs from main only by the temporary rush_collect CI-selection test and changes no S2D production, test, policy, packaging, or declared proof path.",
+]
+
+unresolved = []
