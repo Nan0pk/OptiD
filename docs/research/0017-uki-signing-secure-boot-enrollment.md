@@ -1,5 +1,12 @@
 # 0017 — UKI Signing and Secure Boot Enrollment
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> The Shim/MOK chain description, SBAT scope, and key-role assignments below are
+> corrected by 0021: the first owner-controlled production path is **direct UEFI
+> `db` enrollment** of a release certificate; Shim/MOK stays blocked until a
+> reviewed, Microsoft-signed Shim exists. Scope note: secure-boot/release
+> engineering is **outside the standalone OptiD workspace**; retained as Rush history.
+
 *This document is a RESEARCH BRIEF — findings are tagged [PROVEN] (reproducible evidence) or
 [HYPOTHESIS] (design inference, needs empirical confirmation). Do not ship production code based
 solely on [HYPOTHESIS] findings without running the acceptance experiments in §4.*
@@ -8,7 +15,7 @@ solely on [HYPOTHESIS] findings without running the acceptance experiments in §
 **Author:** Claude (research synthesis)
 **Date:** 2026-06-19
 **Depends:** docs/SPEC-northstar.md, docs/research/0016-mkosi-ala-snapshot-pinning.md
-**Code:** tools/sign-uki.sh, packaging/secureboot/, packaging/mkosi/
+**Code (Rush-side, outside this workspace):** UKI signing and secure-boot packaging in the Rush repository
 
 * * *
 

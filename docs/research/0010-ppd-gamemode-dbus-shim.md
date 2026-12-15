@@ -1,5 +1,12 @@
 # 0010 — PPD / GameMode D-Bus Shim Design
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> The current shims are **not production-compatible**: upstream PPD has moved on
+> (active-profile hold semantics) and must be re-implemented against the current
+> interface, and GameMode belongs on the **per-user session bus** with caller/target
+> lifetime validation (registration dies with the client). Interface transcriptions
+> below are a June-2026 snapshot. See [0026 §G7](0026-research-corpus-recheck.md).
+
 _This document is a **research WIP** specifying how optid coexists with application-facing
 power/performance D-Bus APIs (`power-profiles-daemon`, `GameMode`) by shimming both interfaces
 itself. Fills WP-N1b. Design decisions are tagged `[PROVEN]` (verified by upstream source,

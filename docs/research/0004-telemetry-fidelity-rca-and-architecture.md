@@ -1,5 +1,14 @@
 # 0004 — Telemetry Fidelity: Root Cause Analysis & Architectural Specification for Zero-Cost Measurement
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> (1) The "zero-cost" eBPF and vDSO claims in the title and architecture are **overclaims**;
+> treat the RCA sections (PSI `avg10` flattening, sysfs power quantization) as the durable
+> content. (2) Runtime observability (package O1) and benchmark instrumentation (rushbench)
+> are **separate systems with separate owners** — do not merge them. (3) The prototype
+> `crates/rush_telemetry/` is **not in this workspace**: R1 quarantined it for
+> salvage, not wholesale re-inclusion. See also [0026 §G8](0026-research-corpus-recheck.md)
+> on the residual `avg10` reporting tension.
+
 _This document is a **research WIP** containing root-cause analysis of known telemetry failures
 in the `rushbench` measurement rig, an architectural specification for a replacement telemetry
 subsystem, and a prototype implementation. It is committed for review and continuation by other
@@ -9,7 +18,8 @@ agents. Evidence gaps are explicitly marked. Nothing here is validated against r
 **Author:** Agent (Arena.ai, kernel/eBPF specialization)
 **Date:** 2026-06-17
 **Depends on:** WP-B1 merged (PR #68), WP-B1E evidence workplan, rushbench crate on `main`.
-**Code:** `crates/rush_telemetry/` (new crate, 16 files, ~3,200 lines)
+**Code (historical):** `crates/rush_telemetry/` (prototype, ~3,200 lines) — **not present
+in this workspace**; quarantined for salvage by package R1, not re-included wholesale
 
 * * *
 

@@ -111,6 +111,10 @@ campaign-scoped. Release signing remains outside the ordinary image builder.
 
 ## 5. Required corrections to older research and proposed decisions
 
+*(Executed 2026-12-15: the corrections below are applied to the listed documents
+as dated banners and inline notes; see [0026](0026-research-corpus-recheck.md)
+for the execution record and the conclusion check.)*
+
 The following sources remain useful but contain stale or contradicted statements that
 must be amended before implementation:
 

@@ -4,6 +4,17 @@
 **Auditor:** Z.ai (third-pass audit, audit-of-audits)
 **Status:** Reference document — not a decision record
 
+> **Outcome note (2026-12-15).** Remediation since this audit: finding #1
+> (fail-open `Policy::load`) is fixed — policy and domain modes fail closed with
+> regression tests (`f1_domain_default_mode_is_fail_closed_for_unknown_domains`,
+> `i2_a_failed_policy_reload_never_actuates_a_domain_that_is_switched_off`);
+> finding #16 (lexical write-site gate) is addressed by the S4D sealed typed
+> capability table; finding #3 (untested revert path) is addressed by S1D/S2D
+> restore receipts and the I2 fault matrix. Still open: #4 (evidence-gate content
+> checks), #5 (clock drift), #10 (Dragnet recursion), #11/#12 (signing and
+> sandbox audits). See [0026](0026-research-corpus-recheck.md) for the corpus-level
+> recheck.
+
 ## Scope and epistemics
 
 This is a third-pass audit. It builds on two prior audits:

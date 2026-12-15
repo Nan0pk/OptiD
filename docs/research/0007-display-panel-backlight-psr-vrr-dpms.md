@@ -1,5 +1,12 @@
 # 0007 — Display Panel: Backlight, PSR, VRR, DPMS
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> Correct user ownership of brightness; distinguish the **safety floor** (optid may
+> never go below) from a **brightness ceiling** (a power hint above the floor); keep
+> PSR/VRR/DPMS hints in the session/compositor layer — root performs no direct KMS
+> control. Implementation status: `actuators/display.rs` covers a thin slice;
+> the display bridge is package D3 (planned).
+
 _This document is a **research WIP** specifying how optid manages the display panel stack
 (backlight, PSR, VRR, DPMS) via an `optid-display-bridge` user-session service. This is
 the panel side of WP-N7. The dGPU runtime PM and MUX switching are covered by research 0011.

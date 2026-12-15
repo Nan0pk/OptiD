@@ -1,5 +1,12 @@
 # 0019 — GPU Upscaling, Resolution Scaling, and ALS Auto-Brightness
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> Disposition superseded by [0023](0023-render-scaling-als-feasibility.md):
+> Gamescope is optional **application-scoped** tooling (desktop-wide transparent
+> scaling is a compositor-core experiment with no generic package); camera-based
+> ambient-light sensing is **rejected** after the webcam audit; hardware ALS runs
+> in the user session via `iio-sensor-proxy`.
+
 *This document is a RESEARCH BRIEF — findings are tagged [PROVEN] (reproducible evidence) or
 [HYPOTHESIS] (design inference, needs empirical confirmation). Do not ship production code based
 solely on [HYPOTHESIS] findings without running the acceptance experiments in §4.*

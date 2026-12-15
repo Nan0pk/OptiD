@@ -1,5 +1,13 @@
 # 0018 — Telemetry: Runtime State Observability
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> Corrections applied to later implementations: wakeup-ABI paths and state names
+> verified against real sysfs (the September field repairs found invented ABI
+> names here), polling cadence bounded, descriptor lifetime made explicit, and the
+> freshness model separated per source. Package O1 shipped with these corrections
+> (`runtime_observability.rs`, cold-verified); the evidence remains
+> hardware-gated for wider claims.
+
 _This document is a **research WIP** filling the observability gaps in SPEC §4.1 that are not
 covered by research 0004 (telemetry fidelity) — specifically: wakeup sources, per-device
 runtime PM state and failures, package/C-state residency, and PM QoS state. These four rows

@@ -1,5 +1,13 @@
 # 0012 — DTPM Powercap Outer Loop
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> Superseded design: thermal/powercap control targets **temperature/headroom** and
+> emits a bounded PL1 ceiling (INT-006); it does **not** drive measured power toward
+> a power budget. The dimensionless Kp/Ki values, fixed state indices, generic
+> floors, and AMD Mobile write assumptions below are unvalidated. T3 v1 is an exact
+> **Intel long-term package constraint only**. Code status: `actuators/powercap.rs`
+> and `sensors/powercap.rs` **do not exist**; powercap work is package T2 (planned).
+
 *This document is a RESEARCH BRIEF — findings are tagged [PROVEN] (reproducible evidence) or
 [HYPOTHESIS] (design inference, needs empirical confirmation). Do not ship production code based
 solely on [HYPOTHESIS] findings without running the acceptance experiments in §4.*
@@ -8,7 +16,7 @@ solely on [HYPOTHESIS] findings without running the acceptance experiments in §
 **Author:** Claude (research synthesis)
 **Date:** 2026-06-19
 **Depends:** docs/SPEC-northstar.md, docs/research/0013-thermal-fan-budget-coupling.md
-**Code:** crates/optid/src/actuators/powercap.rs, crates/optid/src/sensors/powercap.rs
+**Code (intended, not shipped):** package T2 is `planned`; no powercap modules exist yet
 
 * * *
 
@@ -202,6 +210,12 @@ The journal ensures the BIOS default is restored on next optid start with `safe=
 **Selected: PI controller with configurable Kp and Ki** [HYPOTHESIS — step-down would
 overshoot; P-only would have steady-state error; PI balances stability with zero steady-state
 error]. Initial values: Kp=0.5, Ki=0.1 (dimensionless; tuned in µW domain).
+>
+> **Corrected 2026-12-15 (0021 §5 / INT-006):** the controller target is
+> temperature/headroom with a bounded PL1 ceiling — not measured-power tracking.
+> The gain values and "tuned in µW domain" framing are unvalidated and must not be
+> carried into T2; compare a bounded direct follower with a temperature/headroom
+> controller in the accepted simulation instead.
 
 ### Decision B: PL1 Only vs. PL1+PL2
 

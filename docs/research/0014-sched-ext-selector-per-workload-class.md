@@ -1,5 +1,15 @@
 # 0014 — sched_ext Scheduler Selection per Workload Class
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> This paper assumed **ADR 0015 (sched_ext default on), which is proposed — not
+> ratified** — and is not accepted as written (0021 §5; 0022: "reject for v1").
+> Production scheduling stays on EEVDF; the ledger records `sched_ext` as
+> `spec_blocked` pending WP-B1 physical evidence and explicit authority change.
+> Remove from any future design: default scheduler switching, dynamic class-based
+> scheduler switching, the stale ABI assumptions, optid child ownership, and
+> automatic relaunch. `actuators/sched.rs` and `sensors/workload.rs` **do not
+> exist**; `workload.rs` is a separate classification module.
+
 *This document is a RESEARCH BRIEF — findings are tagged [PROVEN] (reproducible evidence) or
 [HYPOTHESIS] (design inference, needs empirical confirmation). Do not ship production code based
 solely on [HYPOTHESIS] findings without running the acceptance experiments in §4.*
@@ -8,7 +18,7 @@ solely on [HYPOTHESIS] findings without running the acceptance experiments in §
 **Author:** Claude (research synthesis)
 **Date:** 2026-06-19
 **Depends:** docs/SPEC-northstar.md, docs/decisions/0015-sched-ext-default-on.md (ADR-0015)
-**Code:** crates/optid/src/actuators/sched.rs, crates/optid/src/sensors/workload.rs
+**Code (intended, not shipped):** `sched_ext` is `spec_blocked` in the ledger; no sched module exists
 
 * * *
 
@@ -22,7 +32,10 @@ an EEVDF fallback.
 
 optid can switch the active sched_ext scheduler based on the current workload class,
 providing a second axis of power/performance optimisation that complements the power-state
-actuators in 0007–0013. The scheduler choice affects:
+actuators in 0007–0013. (Corrected 2026-12-15: the sentence "Rush Linux defaults to
+`scx_lavd` (ADR-0015)" in the motivation above never became true — ADR 0015 is
+unratified, production stays on EEVDF, and the ledger records `sched_ext` as
+`spec_blocked`. Nothing in this paper is authorized.) The scheduler choice affects:
 - **C-state residency**: a task-packing scheduler can consolidate threads on fewer cores,
   increasing idle core residency (deeper C-states on unused cores).
 - **IPC (instructions-per-cycle)**: a scheduler that minimises migrations keeps caches hot,

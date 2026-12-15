@@ -1,5 +1,15 @@
 # 0013 — Thermal and Fan Budget Coupling
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> Corrected sensor-role identity and semantics: `Tdie` is preferred over `Tctl`
+> (which must never be described as a chassis temperature), skin sensors are
+> identified separately, fan speed is a rough proxy only, and critical-threshold
+> assumptions require per-platform review. These corrections are implemented in
+> `crates/optid/src/thermal.rs` (stable sensor identity, die-kind ranking,
+> `is_skin`), with ratified thresholds in ADR 0026. Note the path correction:
+> the model lives at `src/thermal.rs`, not `src/sensors/thermal.rs`. Package T1
+> awaits independent physical verification.
+
 *This document is a RESEARCH BRIEF — findings are tagged [PROVEN] (reproducible evidence) or
 [HYPOTHESIS] (design inference, needs empirical confirmation). Do not ship production code based
 solely on [HYPOTHESIS] findings without running the acceptance experiments in §4.*
@@ -8,7 +18,7 @@ solely on [HYPOTHESIS] findings without running the acceptance experiments in §
 **Author:** Claude (research synthesis)
 **Date:** 2026-06-19
 **Depends:** docs/SPEC-northstar.md, docs/research/0012-dtpm-powercap-outer-loop.md
-**Code:** crates/optid/src/sensors/thermal.rs, crates/optid/src/policy.rs
+**Code:** crates/optid/src/thermal.rs (sensor identity + budget model), crates/optid/src/policy.rs
 
 * * *
 
