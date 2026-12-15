@@ -1,5 +1,14 @@
 # 0008 — NVMe APST, PCIe ASPM, and SATA ALPM
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> Treat APST, ASPM, ALPM, and runtime D3 as **separate domains** with separate
+> evidence, and require a **complete wake-path latency** (all components on the path)
+> before any depth write — a device-local exit latency alone is insufficient.
+> Decision C's universal `med_power_with_dipm` default is superseded by the
+> unknown-deny contract posture. Code status: `actuators/nvme_apst.rs` is
+> implemented; `actuators/storage.rs` is a thin seam; there is no
+> `sensors/storage.rs` (observation lands with package D2, planned).
+
 *This document is a RESEARCH BRIEF — findings are tagged [PROVEN] (reproducible evidence) or
 [HYPOTHESIS] (design inference, needs empirical confirmation). Do not ship production code based
 solely on [HYPOTHESIS] findings without running the acceptance experiments in §4.*
@@ -8,7 +17,7 @@ solely on [HYPOTHESIS] findings without running the acceptance experiments in §
 **Author:** Claude (research synthesis)
 **Date:** 2026-06-19
 **Depends:** docs/SPEC-northstar.md, docs/research/0006-hw-allowlist-db-design.md
-**Code:** crates/optid/src/actuators/storage.rs, crates/optid/src/sensors/storage.rs
+**Code (partial):** crates/optid/src/actuators/nvme_apst.rs, crates/optid/src/actuators/storage.rs (thin seam)
 
 * * *
 
@@ -270,6 +279,11 @@ surgical control matches SPEC §3.1 safety model; available since kernel 5.2].
 **Selected: `med_power_with_dipm` without HWID gate for NVMe/SATA SSDs; HDDs require
 HWID check before enabling anything beyond `medium_power`** [HYPOTHESIS — NAND storage
 has no head-park risk; `med_power_with_dipm` is universally safe for flash-based storage].
+
+> **Corrected 2026-12-15 (0021 §5):** "universally safe without HWID gate" contradicts
+> the unknown-deny contract posture. APST, ASPM, ALPM, and runtime D3 are separate
+> domains, each requiring complete wake-path latency evidence and allowlist/contract
+> gates before any depth write. Unknown denies; a universal default is not a contract.
 
 ### Decision D: NVMe Firmware Version Gate
 

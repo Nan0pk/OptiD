@@ -1,4 +1,14 @@
 # Closing the Loop on the Linux Platform Stack
+
+> **Provenance banner (2026-12-15).** Landed 2026-06-13 (Rush PR #51); author not
+> recorded in the document. This is the framing essay of the corpus: its four theses
+> (per-workload policy as the unit of optimization, nested control loops, one policy
+> owner, explainability as a requirement) were adopted as architecture (ADR 0004,
+> F3 envelopes, the D2 amendment). Its implementation descriptions are a mid-2026
+> snapshot; specific mechanisms are dispositioned in
+> [0021](0021-integrated-optid-research-disposition.md),
+> [0022](0022-platform-primitives-disposition.md) and
+> [0025](0025-os-goals-and-source-build-reassessment.md).
 ## Rush Linux and the Quest for a Unified Power Orchestrator
 
 ## Abstract

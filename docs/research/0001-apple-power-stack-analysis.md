@@ -1,5 +1,13 @@
 # Apple Power Stack Analysis & Linux Power Management Blind Spots
 
+> **Correction banner (2026-12-15).** Provenance: landed 2026-06-13 (Rush PR #50);
+> author not recorded in the document. [0025](0025-os-goals-and-source-build-reassessment.md)
+> re-derived every founding claim against primary sources: the power-share numbers
+> below are **not established measurements** and are retired as design constants;
+> the CLPC-as-PID and Clutch/Edge descriptions are **not established** by the cited
+> evidence. [0022](0022-platform-primitives-disposition.md) disposes of each primitive
+> (translate, observe, defer, or reject). Read this paper as an idea inventory only.
+
 Status: Superseded as implementation guidance; retained as the historical idea
 inventory. Its exact Apple-controller claims, platform-interface assumptions and
 power-share numbers are not established measurements. Read the
@@ -101,6 +109,11 @@ The true scope of an Apple-equivalent system requires orchestrating ~15 actuator
 10. Radios (Wi-Fi/Audio power save)
 
 ## Power Consumption Breakdown by Workload
+
+> **Retired 2026-12-15 (per [0025](0025-os-goals-and-source-build-reassessment.md)):**
+> the numbers below carry no machine, display, battery, workload, or measurement
+> provenance. Do not use them as design constants; measure the reference machine
+> and report watts, joules, useful work, and observation scope separately.
 
 - **Idle (5-10W):** Display (30-50%), SoC uncore (10-25%), DRAM (5-10%). CPU cores are <15%.
 - **Light Browsing (8-15W):** Display (20-35%), CPU (15-40%), WiFi (5-12%).

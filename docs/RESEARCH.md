@@ -36,7 +36,11 @@ and hardware evidence. Storage, telemetry ownership, platform boundaries and
 render-scaling research have parallel work available. Event-driven scheduling,
 session context, additional display and GPU controls, and power limit promotion
 remain gated by their dependencies. Check [current work](plans/current-work.md)
-for changes since this snapshot.
+for changes since this snapshot. The [research gap register](research/0026-research-corpus-recheck.md)
+(G1–G8: event reactor, resource pull, suspend quality, session-context security,
+latency measurement, class provenance, compatibility-ABI freshness, `avg10`
+reporting) records what research is still missing behind those packages, with
+provisional conclusions and the conclusion check for the corpus.
 
 All [25 research papers](research/), [29 numbered decisions](decisions/),
 [6 safety and runtime design records](architecture/), [plans](plans/),

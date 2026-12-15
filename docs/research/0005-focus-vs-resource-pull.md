@@ -1,5 +1,14 @@
 # 0005 — Focus vs Resource Pull: The Workload-Importance Signal for optid
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> The durable conclusion (resource pull is the primary demand signal; focus/GameMode/
+> fullscreen are authenticated, expiring latency-floor context — INT-007) stands.
+> The following do **not**: the "current detector" (none existed), a global max-class
+> importance model, trusting cgroup paths without validation, app-ID-only selection,
+> and global multi-seat focus. `optid-focus-bridge` remains a specification; the
+> shipped `foreground/` module is an event-less stub (see
+> [0026 §G4](0026-research-corpus-recheck.md)).
+
 Status: **WIP** (research-only; no prototype code yet; quantitative claims in §1.6
 are `[HYPOTHESIS]` pending the experiments listed in §4).
 

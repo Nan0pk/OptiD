@@ -1,5 +1,11 @@
 # 0015 — zram and MGLRU Tuning per RAM Tier
 
+> **Correction banner (2026-12-15).** Disposition: defer zram management to
+> zram-generator (Decision A stands); package D5 keeps memory ownership with the
+> correct component — optid **never resizes live zram** and only reconciles
+> reversible VM sysctls. `actuators/memory.rs` and `sensors/memory.rs` **do not
+> exist**; memory work is package D5 (planned).
+
 *This document is a RESEARCH BRIEF — findings are tagged [PROVEN] (reproducible evidence) or
 [HYPOTHESIS] (design inference, needs empirical confirmation). Do not ship production code based
 solely on [HYPOTHESIS] findings without running the acceptance experiments in §4.*
@@ -8,7 +14,7 @@ solely on [HYPOTHESIS] findings without running the acceptance experiments in §
 **Author:** Claude (research synthesis)
 **Date:** 2026-06-19
 **Depends:** docs/SPEC-northstar.md
-**Code:** crates/optid/src/actuators/memory.rs, crates/optid/src/sensors/memory.rs
+**Code (intended, not shipped):** package D5 is `planned`; no memory actuator exists yet
 
 * * *
 

@@ -1,4 +1,12 @@
 # Rush Linux Architecture and Readiness Review
+
+> **Provenance banner (2026-12-15).** Landed 2026-06-13 (Rush PR #51); author not
+> recorded in the document. This review predates the D2 fail-passive amendment
+> (2026-07-22) and the completion plan: its control-plane hardening recommendations
+> were superseded by D2 (sealed capability table, transactions, recovery, circuit
+> breakers), and its test-gap lists were absorbed into `OPTID-COMPLETION-PLAN.md`.
+> The central judgment — "pressure-aware mode resolver, not yet a complete platform
+> power orchestrator" — remains the accurate frame for the remaining D/E/O/X/T work.
 ## What It Already Gets Right, What It Must Do, and What Requires Further Testing
 
 ## Executive Summary

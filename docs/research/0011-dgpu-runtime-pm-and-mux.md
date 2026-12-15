@@ -1,5 +1,12 @@
 # 0011 — dGPU Runtime PM and MUX Control
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> Separate D3hot, D3cold, driver-internal, and VRAM residency states in any future
+> design; preserve **no-MUX-actuation** (MUX stays advisory until specified). Code
+> status: `actuators/dgpu.rs` and `sensors/dgpu.rs` **do not exist**; dGPU work is
+> package D4 (planned). The `Code:` line below described an intended layout, not a
+> shipped one.
+
 *This document is a RESEARCH BRIEF — findings are tagged [PROVEN] (reproducible evidence) or
 [HYPOTHESIS] (design inference, needs empirical confirmation). Do not ship production code based
 solely on [HYPOTHESIS] findings without running the acceptance experiments in §4.*
@@ -8,7 +15,7 @@ solely on [HYPOTHESIS] findings without running the acceptance experiments in §
 **Author:** Claude (research synthesis)
 **Date:** 2026-06-19
 **Depends:** docs/SPEC-northstar.md, docs/research/0006-hw-allowlist-db-design.md, docs/research/0009-runtime-pm-autosuspend-policy.md
-**Code:** crates/optid/src/actuators/dgpu.rs, crates/optid/src/sensors/dgpu.rs
+**Code (intended, not shipped):** package D4 is `planned`; no dGPU modules exist yet
 
 * * *
 

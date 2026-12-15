@@ -1,5 +1,14 @@
 # 0009 — Runtime PM Autosuspend Policy
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> Generic per-device-class delays and warning-only activity checks are replaced by
+> **class-specific live-use contracts with unknown-deny**: unknown device class or
+> unknown live-use evidence denies depth actuation rather than inferring a benign
+> class. This corrected design is implemented in
+> `crates/optid/src/actuators/runtime_pm.rs` (per-class live-use predicates for
+> carrier, storage usage-count, camera, audio, and input). Package D1 (integration
+> and hardware evidence) remains open.
+
 *This document is a RESEARCH BRIEF — findings are tagged [PROVEN] (reproducible evidence) or
 [HYPOTHESIS] (design inference, needs empirical confirmation). Do not ship production code based
 solely on [HYPOTHESIS] findings without running the acceptance experiments in §4.*

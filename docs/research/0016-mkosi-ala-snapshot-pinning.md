@@ -1,5 +1,12 @@
 # 0016 — mkosi and Arch Linux Archive Snapshot Pinning
 
+> **Correction banner (2026-12-15, per [0021 §5](0021-integrated-optid-research-disposition.md)).**
+> The reproducible-image disposition supersedes this brief: use mkosi `Snapshot=`,
+> a complete content lock, pinned tools, offline builds, two independent unsigned
+> builds, provenance, and SBOMs. Scope note: image/release engineering is **outside
+> the standalone OptiD workspace** (see [0021](0021-integrated-optid-research-disposition.md)
+> "Reproducible images"); this brief is retained as Rush history.
+
 *This document is a RESEARCH BRIEF — findings are tagged [PROVEN] (reproducible evidence) or
 [HYPOTHESIS] (design inference, needs empirical confirmation). Do not ship production code based
 solely on [HYPOTHESIS] findings without running the acceptance experiments in §4.*
@@ -8,7 +15,7 @@ solely on [HYPOTHESIS] findings without running the acceptance experiments in §
 **Author:** Claude (research synthesis)
 **Date:** 2026-06-19
 **Depends:** docs/SPEC-northstar.md
-**Code:** packaging/mkosi/, tools/build-image.sh
+**Code (Rush-side, outside this workspace):** mkosi packaging in the Rush repository
 
 * * *
 

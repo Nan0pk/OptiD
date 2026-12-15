@@ -1,5 +1,12 @@
 # 0006 — Hardware Allowlist DB Design
 
+> **Status banner (2026-12-15).** Implemented: `crates/optid/data/allowlist.toml` +
+> `build.rs` codegen ("Hybrid E", §1.7) + `crates/optid/src/allowlist.rs`. The schema
+> has been **extended** since this paper: `exit_latency_us`, `firmware_id`, `verified`
+> (C1) and `autosuspend_delay_ms` (D1) are now first-class fields, and an entry
+> without verified latency reads as unknown and denies depth actuation. Seeded
+> baseline entries still require per-hardware verification.
+
 _This document is a **research WIP** specifying the hardware allowlist DB that gates every
 depth-enabler actuation in `optid` per SPEC §3. It fills in the design for WP-N4 (Hardware
 allowlist DB — HWID → {domain, state} allow/deny). All design decisions are tagged
