@@ -140,10 +140,10 @@ packets must say either **architecture D2** or **package D2** explicitly.
 | `docs/plans/WP-B1E-evidence-workplan.md` | Evidence dataset work plan (`docs/plans/WP-B1E-evidence-workplan.md:1-17`). | Supplies evidence promotion gates; it is not a code prerequisite. |
 | `docs/plans/phase0-host-bench-evidence-schema.md` | Draft evidence schema (`docs/plans/phase0-host-bench-evidence-schema.md:1-10`). | Use after build for validated promotion records. |
 | `docs/plans/phase0-policy-fail-closed-design.md` | Draft fail-closed design (`docs/plans/phase0-policy-fail-closed-design.md:1-10`). | Its core behavior has landed through explicit policy load state (`crates/optid/src/load_state.rs:20-72`; `crates/optid/src/main.rs:111-174`). Update or close the draft instead of reimplementing it. |
-| `docs/plans/livedev-transition-plan.md`, `docs/plans/livedev-workspace-enablement.md`, `docs/plans/livedev-progress.json`, `docs/editions/livedev.md` | LiveDev construction and progress artifacts (`docs/plans/livedev-transition-plan.md:1-26`; `docs/editions/livedev.md:1-29`). | Separate track; only reusable simulation/testOS interfaces belong here. |
+| `docs/plans/livedev-transition-plan.md`, `docs/plans/livedev-workspace-enablement.md`, `docs/plans/livedev-progress.json`, [`docs/editions/livedev.md`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/editions/livedev.md) | LiveDev construction and progress artifacts (`docs/plans/livedev-transition-plan.md:1-26`; [`docs/editions/livedev.md:1-29`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/editions/livedev.md#L1-L29)). | Separate track; only reusable simulation/testOS interfaces belong here. |
 | `docs/strategy/strategic-plan-v1.2.md`, `docs/strategy/COMPASS.md` | Product strategy (`docs/strategy/strategic-plan-v1.2.md:23-33`; `docs/strategy/COMPASS.md:1-13`). | Supplies direction, not implementation authority over accepted safety rules. |
 | `docs/strategy/reference-hardware.md`, `docs/strategy/mixed-load-workload.md` | v0.6 hardware slots and validation workload (`docs/strategy/reference-hardware.md:42-58`; `docs/strategy/mixed-load-workload.md:12-24`). | Used after build to promote capabilities and claims. |
-| `release/milestones.toml` | v0.6 is in progress; v0.7 is Editions; v0.8 is Benchmark Lab (`release/milestones.toml:143-208`). | Do not invent a new v0.8 “full-domain optid” milestone. Add package-level ledger entries or a later milestone only by owner decision. |
+| [`release/milestones.toml`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/release/milestones.toml) | v0.6 is in progress; v0.7 is Editions; v0.8 is Benchmark Lab ([`release/milestones.toml:143-208`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/release/milestones.toml#L143-L208)). | Do not invent a new v0.8 “full-domain optid” milestone. Add package-level ledger entries or a later milestone only by owner decision. |
 
 ## 2. Target architecture
 
@@ -370,7 +370,7 @@ Every production-reachable package must emit or preserve enough typed F3 data fo
 
 **Spec gaps.** Supported Landlock ABI/kernel matrix is evidence from D0, not an owner guess.
 
-**Scope/risk.** Large, 10–18 files, 1,000–1,800 LOC. Risk tier 3; separate builder/verifier and delegated merge under `docs/agent-protocol.md`.
+**Scope/risk.** Large, 10–18 files, 1,000–1,800 LOC. Risk tier 3; separate builder/verifier and delegated merge under [`docs/agent-protocol.md`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/agent-protocol.md).
 
 ### S5D — Add domain circuit breakers and controlled canary re-entry
 
@@ -781,7 +781,7 @@ Add a physical-failure reproduction workflow:
 
 **Desired end state.** Code construction proceeds without nominated machines; automatic writes and release claims remain evidence-backed. Hardware promotion fails if a feature works but cannot explain its own result through the shared diagnostic contract.
 
-**Tests/pass.** Every merge passes workspace format/build/clippy/tests plus I2. Every actuation promotion passes the domain’s hardware protocol, produces a clean sanitized diagnostic receipt, proves before/requested/applied/readback/restore/recovery state, and receives the independent verification required by its risk tier. Delegated merges follow `docs/agent-protocol.md`; hardware promotion keeps its separate authority and evidence requirements.
+**Tests/pass.** Every merge passes workspace format/build/clippy/tests plus I2. Every actuation promotion passes the domain’s hardware protocol, produces a clean sanitized diagnostic receipt, proves before/requested/applied/readback/restore/recovery state, and receives the independent verification required by its risk tier. Delegated merges follow [`docs/agent-protocol.md`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/agent-protocol.md); hardware promotion keeps its separate authority and evidence requirements.
 
 **Feature flag.** Promotion changes only a verified allowlist/evidence row or accepted default; no hidden environment bypass.
 
@@ -863,7 +863,7 @@ Execution rules:
 - Do not improvise kernel ABIs, vendor paths, controller gains, security policy, defaults, or milestone claims.
 - A missing choice is a stop condition, not permission to choose a convenient value.
 - Tests must assert behavior and outcomes; “builds” or “minimum passing tests” is not completion.
-- The builder may self-verify risk-tier 1. Risk-tier 2 needs a cold review. Risk-tier 3 needs a separate verifier. Every delegated merge requires the accuracy/completeness review in `docs/agent-protocol.md`.
+- The builder may self-verify risk-tier 1. Risk-tier 2 needs a cold review. Risk-tier 3 needs a separate verifier. Every delegated merge requires the accuracy/completeness review in [`docs/agent-protocol.md`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/agent-protocol.md).
 - Worker agents report facts only: exact commands, statuses, files, and remaining gaps. They never mark hardware verified from mocks.
 - Parallel workers may depend only on frozen interfaces. The integration owner, not leaf workers, resolves cross-package conflicts.
 
@@ -909,7 +909,7 @@ This plan does not build distro editions, mkosi profiles, archive pinning, UKI/S
 - The v0.6 hardware gate remains valid for v0.6 behavior claims (`release/milestones.toml:143-181`). This plan lets off/observe/simulation work proceed while that evidence is unavailable (`AGENTS.md:173-188`).
 - `corrected-path-forward-v0.6-to-v1.md` is retained as the v0.6 release-evidence sequence; its former “single blocker” language does not describe the construction dependency graph (`docs/plans/corrected-path-forward-v0.6-to-v1.md:20-45`).
 - The v0.6 proposal’s foreground phase is replaced by O2/X1/X2 because the current stub and privilege topology require a resource-pull core plus session bridge (`crates/optid/src/foreground/mod.rs:69-99`; `docs/research/0005-focus-vs-resource-pull.md:113-179`).
-- `release/milestones.toml` keeps v0.7 as Editions and v0.8 as Benchmark Lab (`release/milestones.toml:183-208`). This plan does not rename or overload either milestone.
+- [`release/milestones.toml`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/release/milestones.toml) keeps v0.7 as Editions and v0.8 as Benchmark Lab ([`release/milestones.toml:183-208`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/release/milestones.toml#L183-L208)). This plan does not rename or overload either milestone.
 - Milestone ledgers should link completed package PRs as implementation evidence and separate hardware promotion PRs as capability evidence. Merging code never changes a milestone status by itself.
 
 ## 9. Blocking specifications and decisions

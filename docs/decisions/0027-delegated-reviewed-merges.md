@@ -28,7 +28,7 @@ resolves findings, verifies the current PR, review and CI, and merges through
 GitHub's protected interface with the expected head SHA. It continues eligible
 work without a new owner confirmation.
 
-Use [the agent protocol](../agent-protocol.md) as the single detailed procedure.
+Use [the agent protocol](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/agent-protocol.md) as the single detailed procedure.
 A short review is enough for a small change. Reuse qualifying high-risk cold
 verification; preserve package completion receipts and actual hardware evidence.
 Do not create another certification bureaucracy, merge bot or identity fiction.
