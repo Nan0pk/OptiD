@@ -47,6 +47,10 @@ PY
 for invalid in 'preview --apply' 'apply' 'monitor --no-allowlist' 'simulate --apply'; do
     if "$run" $invalid >/dev/null 2>&1; then echo "Unexpected success for $invalid"; exit 1; fi
 done
+# monitor keeps the live dry-run loop running until stopped; a TERM at the
+# timeout is its clean shutdown and prints each cycle's status on the way.
+timeout 30 "$run" monitor > monitor.txt || test $? -eq 124
+grep -q '^workload_class=' monitor.txt
 "$run" install
 installed=$HOME/.local/bin/optid-run
 "$installed" preview > status.txt
