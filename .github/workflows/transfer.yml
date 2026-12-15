@@ -1,0 +1,33 @@
+name: Transfer pinned Rush ancestry
+on:
+  push:
+    branches: [migration/transfer]
+permissions:
+  contents: write
+jobs:
+  transfer:
+    if: github.repository == 'Nan0pk/OptiD'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 04031b7503c0a7c71e7627e3d5b6cff2e70a3013
+          fetch-depth: 0
+      - name: Import exact trees without executing Rush code
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 04031b7503c0a7c71e7627e3d5b6cff2e70a3013
+          source_commit=5d73a3a9277a74694d3162b406aa662076b32adc
+          git clone --bare https://github.com/Nan0pk/Rush-linux.git "$RUNNER_TEMP/rush"
+          git fetch --no-tags "$RUNNER_TEMP/rush" "$source_commit"
+          test "$(git rev-list --count "$source_commit")" = 1630
+          export GIT_AUTHOR_NAME='github-actions[bot]' GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          set -f
+          git restore --source="$source_commit" --staged -- LICENSE AUTHORS Cargo.lock Cargo.toml OPTID-COMPLETION-PLAN.md crates/optid crates/optctl crates/rushbench config/optid packaging/dbus packaging/systemd/optid* packaging/udev/rules.d/99-optid.rules mkosi/mkosi.extra/usr/lib/systemd/system/optid*.service docs/architecture docs/decisions docs/research docs/plans docs/strategy docs/inbox docs/agent-decisions docs/audit-archive docs/adaptive-engine.md docs/HISTORY.md docs/SPEC-northstar.md docs/testing-and-benchmarks.md docs/hardware-support.md docs/kernel-policy.md release/evidence/host-bench release/evidence/t1-thermal-proof release/evidence/optid-simulated-evidence release/evidence/core-tests benchmarks tools/collect-t1-thermal-proof.py tools/test-collect-t1-thermal-proof.py tools/capture-o1-sysfs.sh tools/verify-s5d-shadow.sh tools/validate-optid-packages.py tools/test-optid-package-contract.py tools/validate-current-work.py
+          tree="$(git write-tree)"
+          test "$tree" = 929521651970ea2cdc66202fb97a74810714d911
+          result="$(git commit-tree "$tree" -p HEAD -p "$source_commit" -m 'Split OptiD from Nan0pk/Rush-linux at 5d73a3a with original ancestry' -m 'Retain policy, clients, benchmark, safety tests, historical research, decisions, and evidence. Keep OS builds in Rush.')"
+          git push origin "$result:refs/heads/migration/standalone"
