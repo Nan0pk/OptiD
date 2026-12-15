@@ -8,13 +8,34 @@ The locked zbus dependency needs Rust 1.87 or later. Run
 the first build. Repeated runs reuse the build cache. No Rush checkout,
 D-Bus service or systemd installation is required for a preview.
 
-**Without Rust.** On x86-64 Linux, use the authenticated GitHub CLI to
-download the latest successful main build, check it and run a preview.
-You can also select the **OptiD-linux-x86_64** artifact on the
+**Without Rust.** On x86-64 Linux, download the latest successful main build,
+check it and run a preview. Two equivalent ways: **A** needs no GitHub account
+at all; **B** uses the GitHub CLI. You can also select the
+**OptiD-linux-x86_64** artifact on the
 [builds page](https://github.com/Nan0pk/OptiD/actions/workflows/standalone.yml).
 
+**A — no GitHub account** (curl and python3 only):
+
 ```bash
-run=$(gh run list -R Nan0pk/OptiD -w standalone.yml -b main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty') &&
+api=https://api.github.com/repos/Nan0pk/OptiD
+run=$(curl -fsSL "$api/actions/workflows/standalone.yml/runs?branch=main&event=push&status=success&per_page=1" |
+    python3 -c 'import json,sys; r=json.load(sys.stdin)["workflow_runs"]; print(r[0]["id"] if r else "")')
+art=$(curl -fsSL "$api/actions/runs/$run/artifacts" |
+    python3 -c 'import json,sys; a=[x for x in json.load(sys.stdin)["artifacts"] if x["name"]=="OptiD-linux-x86_64" and not x["expired"]]; print(a[0]["id"] if a else "")')
+test -n "$run" -a -n "$art" || { echo "no successful main build available yet; build from source instead"; exit 1; }
+dest=$(mktemp -d "$PWD/optid-build.XXXXXXXX") &&
+cd "$dest" &&
+curl -fsSL -o OptiD-linux-x86_64.zip "$api/actions/artifacts/$art/zip" &&
+python3 -m zipfile -e OptiD-linux-x86_64.zip . &&
+sha256sum -c OptiD-linux-x86_64.tar.gz.sha256 &&
+tar -xzf OptiD-linux-x86_64.tar.gz &&
+./OptiD-linux-x86_64/optid-run preview
+```
+
+**B — GitHub CLI** (requires working `gh` credentials):
+
+```bash
+run=$(gh api "repos/Nan0pk/OptiD/actions/workflows/standalone.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty') &&
 test -n "$run" &&
 dest=$(mktemp -d "$PWD/optid-build.XXXXXXXX") &&
 gh run download "$run" -R Nan0pk/OptiD -n OptiD-linux-x86_64 -D "$dest" &&
@@ -23,6 +44,12 @@ sha256sum -c OptiD-linux-x86_64.tar.gz.sha256 &&
 tar -xzf OptiD-linux-x86_64.tar.gz &&
 ./OptiD-linux-x86_64/optid-run preview
 ```
+
+**If `gh` fails with `HTTP 401: Bad credentials`** (or "you are not logged into
+any GitHub hosts"): the token your machine has stored for `gh` is expired,
+revoked, or stale in `GH_TOKEN`. Either run `gh auth login` (or
+`gh auth refresh -h github.com`) and retry **B**, or use **A**, which sends no
+credentials and works on a public repository without an account.
 
 The checksum detects corruption. Verify the repository, workflow, branch and
 commit independently before trusting a development build. The Linux x86-64
