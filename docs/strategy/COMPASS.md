@@ -11,7 +11,7 @@ does not substitute for an updated strategic judgment.
 An adaptive Linux OS that feels responsive, uses energy efficiently, preserves
 useful throughput and requires little user effort. Optid is a means toward that
 goal alongside desktop integration, native power policy, updates and recovery.
-The [project brief](../PROJECT_BRIEF.md) describes the whole product; the proposed
+The [project brief](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/PROJECT_BRIEF.md) describes the whole product; the proposed
 Northstar amendment separates it from Optid's narrower optimization objective.
 
 ## What the history shows

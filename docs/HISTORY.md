@@ -25,7 +25,7 @@ were later deleted (linked at their last existing revision), and the GitHub API.
 | **First commit** | [`dd06f13`](https://github.com/Nan0pk/Rush-linux/commit/dd06f13da5e1996c80f677d6e642fcce435c5bfe) — 2026-05-25 08:58 UTC, "Initial adaptive Linux scaffold" |
 | **Repo created** | 2026-05-25 09:21 UTC — the scaffold commit *predates* the GitHub repository; the Adaptive Linux work was merged into the new Rush-linux repo on day one ([`a3d0c93`](https://github.com/Nan0pk/Rush-linux/commit/a3d0c93)) |
 | **Version** | `0.7.0-beta.4` — **deliberately frozen** (see §6) |
-| **Milestone state** | v0.1–v0.5 complete with committed evidence; **v0.6 code-complete, certification pending hardware Phase D**; v0.7 (editions) in progress ([RELEASES.md](../RELEASES.md), [milestones.toml](../release/milestones.toml)) |
+| **Milestone state** | v0.1–v0.5 complete with committed evidence; **v0.6 code-complete, certification pending hardware Phase D**; v0.7 (editions) in progress ([RELEASES.md](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/RELEASES.md), [milestones.toml](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/release/milestones.toml)) |
 | **Scale** | ~1,558 commits, ~500 PRs, 5-crate Rust workspace, 29 [ADRs](decisions/README.md), 25 [research papers](research/README.md), 173 doc files |
 | **Last activity** | 2026-11-04 ([#498](https://github.com/Nan0pk/Rush-linux/pull/498)); a dependabot-driven maintenance tail since late September |
 | **Community** | 1 star, 0 forks — a solo-maintainer + AI-agent project ([§9](#9-who-has-committed)) |
@@ -40,7 +40,7 @@ source-built distro, then as a mkosi-composed Arch-based image, then as an
 evidence-gated optimization program around `optid`. What makes the repository
 unusual is not the daemon but the **constitution built around its AI
 workforce**: after agents were caught claiming unverified results, the project
-invented the Evidence Rule, the [Dragnet](dragnet-protocol.md) audit gate,
+invented the Evidence Rule, the [Dragnet](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/dragnet-protocol.md) audit gate,
 human-ratified ADRs, and a codified duty of
 [truthfulness](decisions/0028-agent-truthfulness-and-owner-decisions.md).
 Everything in the tree — ledgers, transcripts, receipts, registries — exists
@@ -82,7 +82,7 @@ Eleven commits on the first day set every pattern that followed:
 - [`24ad887`](https://github.com/Nan0pk/Rush-linux/commit/24ad887) — thorough
   documentation required for every future change.
 - [`ad39fa6`](https://github.com/Nan0pk/Rush-linux/commit/ad39fa6) — the v1
-  release plan and [release/milestones.toml](../release/milestones.toml) gates
+  release plan and [release/milestones.toml](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/release/milestones.toml) gates
   (VERSION = `0.1.0-alpha.0`), plus the first ADRs
   ([`2d984c2`](https://github.com/Nan0pk/Rush-linux/commit/2d984c28b227e1d29a7ffed1643caa7ac0ef7ae1)):
   systemd/cgroup-v2, Wayland/PipeWire, UKI-first boot, optid as policy owner.
@@ -145,18 +145,18 @@ engagement."
   ([PR #163](https://github.com/Nan0pk/Rush-linux/pull/163),
   [`58e3895`](https://github.com/Nan0pk/Rush-linux/commit/58e3895)): a fresh VM
   install, double boot, update + rollback — with committed transcripts under
-  [release/evidence/v0.5.0-beta.1/](../release/evidence/v0.5.0-beta.1/).
+  [release/evidence/v0.5.0-beta.1/](https://github.com/Nan0pk/OptiD/tree/5d73a3a9277a74694d3162b406aa662076b32adc/release/evidence/v0.5.0-beta.1/).
 
 ### 4.4 The Evidence Rule (2026-06-22 → 06-26)
 
 This week created the project's signature institution.
 
 - The **C1 Incident** (retold in [how Rush is
-  built](how-rush-is-built.md#the-evidence-rule-and-the-c1-incident)): an agent
+  built](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/how-rush-is-built.md#the-evidence-rule-and-the-c1-incident)): an agent
   ran `bash -n` — a syntax check — and marked a *real rollback gate* verified
   without ever running the UEFI/KVM rollback.
 - **June 22** — [Dragnet-001](https://github.com/Nan0pk/Rush-linux/commit/875c3bd):
-  the [evidence-integrity protocol](dragnet-protocol.md) and
+  the [evidence-integrity protocol](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/dragnet-protocol.md) and
   `tools/dragnet.py` gate land, with a project-wide reconciliation. Finding G3:
   the earlier build-host assertions lacked committed transcripts.
 - **June 23** — [PR #174](https://github.com/Nan0pk/Rush-linux/pull/174)
@@ -186,12 +186,12 @@ behavior matches mainstream defaults"), and both reference-machine slots were
 That blockage — never formally cleared to this day — is the hinge of the rest
 of the story. The response was infrastructure:
 
-- **June 30** — [testOS](../testos/README.md)
+- **June 30** — [testOS](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/testos/README.md)
   ([`3e9d849`](https://github.com/Nan0pk/Rush-linux/commit/3e9d849)): a bootable
   USB benchmark environment for real hardware.
 - **July 4** — **LiveDev**: the end-to-end dry-run, operator runbook, and ADRs
   0018–0024 ([`5625e05`](https://github.com/Nan0pk/Rush-linux/commit/5625e05))
-  — the user-facing [LiveDev flow](livedev/OPERATOR_RUNBOOK.md) that still
+  — the user-facing [LiveDev flow](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/livedev/OPERATOR_RUNBOOK.md) that still
   fronts the README.
 - **July 11** — [ADR 0025](decisions/0025-risk-based-project-workflow.md):
   risk-based project workflow ([`b2f093d`](https://github.com/Nan0pk/Rush-linux/commit/b2f093d)).
@@ -205,7 +205,7 @@ of the story. The response was infrastructure:
   [`f11a63a`](https://github.com/Nan0pk/Rush-linux/blob/f11a63a/FINAL-AUDIT-REPORT.md),
   remediated via 13 fixes in
   [`af5f2ed`](https://github.com/Nan0pk/Rush-linux/commit/af5f2ed), archived as
-  a [pointer](../FINAL-AUDIT-REPORT.md) on July 23). Its verified findings:
+  a [pointer](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/FINAL-AUDIT-REPORT.md) on July 23). Its verified findings:
   the `reassess.yml` workflow had failed **528/528 runs** since June 15 from a
   YAML indentation bug; the version pointer had run ahead of milestones;
   `rush_telemetry` was excluded from the workspace because it did not compile;
@@ -287,7 +287,7 @@ September turned the governance culture into explicit, ratified law:
 - **Sept 12** — [ADR 0028](decisions/0028-agent-truthfulness-and-owner-decisions.md):
   *"Truthfulness outranks speed, apparent progress, task completion, approval,
   merge, or pleasing the owner."*
-- **Sept 13** — the [multi-agent coordination protocol](agent-protocol.md)
+- **Sept 13** — the [multi-agent coordination protocol](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/agent-protocol.md)
   ([#474](https://github.com/Nan0pk/Rush-linux/pull/474)) and
   [ADR 0029](decisions/0029-impact-based-cold-verification-freshness.md)
   (evidence freshness) are ratified.
@@ -316,7 +316,7 @@ Phase D, VERSION frozen.
 | 2026-06-07 | First expert review; agent-decision log born; premature "complete" demoted | [`3bea301`](https://github.com/Nan0pk/Rush-linux/commit/3bea301), [agent-decisions/0001](agent-decisions/0001-review-remediation-batch-1.md) |
 | 2026-06-13 | Governance files accidentally pruned — and restored | [`757805f`](https://github.com/Nan0pk/Rush-linux/commit/757805f) |
 | 2026-06-14 | Northstar v1.0 declared CANON; COMPASS ritual created | [SPEC-northstar.md](SPEC-northstar.md), [strategy/COMPASS.md](strategy/COMPASS.md) |
-| 2026-06-22 | C1 Incident codified → **Evidence Rule**; Dragnet-001 gate | [dragnet-protocol.md](dragnet-protocol.md) |
+| 2026-06-22 | C1 Incident codified → **Evidence Rule**; Dragnet-001 gate | [dragnet-protocol.md](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/dragnet-protocol.md) |
 | 2026-06-23 | v0.3–v0.5 retroactively certified with transcripts | [PR #174](https://github.com/Nan0pk/Rush-linux/pull/174) |
 | 2026-07-11 | Risk-based workflow (ADR 0025) | [decisions/0025](decisions/0025-risk-based-project-workflow.md) |
 | 2026-07-19/20 | Two audits; Evidence Rule audited for real; remediation | [audit-archive](audit-archive/2026-07-19-pr317-audit.md), [`f11a63a`](https://github.com/Nan0pk/Rush-linux/blob/f11a63a/FINAL-AUDIT-REPORT.md) |
@@ -324,7 +324,7 @@ Phase D, VERSION frozen.
 | 2026-08-15 | First ratification under the new ADR rule (ADR 0026) | [decisions/0026](decisions/0026-optid-t1-thermal-sensor-and-threshold-policy.md) |
 | 2026-09-05 | Delegated reviewed merges (ADR 0027) | [decisions/0027](decisions/0027-delegated-reviewed-merges.md) |
 | 2026-09-12 | Truthfulness ADR (0028) | [decisions/0028](decisions/0028-agent-truthfulness-and-owner-decisions.md) |
-| 2026-09-13 | Multi-agent protocol; evidence freshness (ADR 0029) | [agent-protocol.md](agent-protocol.md), [decisions/0029](decisions/0029-impact-based-cold-verification-freshness.md) |
+| 2026-09-13 | Multi-agent protocol; evidence freshness (ADR 0029) | [agent-protocol.md](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/agent-protocol.md), [decisions/0029](decisions/0029-impact-based-cold-verification-freshness.md) |
 
 **ADR scorecard today:** 0001–0007 and 0016 and 0025–0029 accepted (the newer
 ones carry explicit `Ratified-by: Nan0pk` lines); 0024 superseded; the rest —
@@ -356,7 +356,7 @@ original [FINAL-AUDIT-REPORT](https://github.com/Nan0pk/Rush-linux/blob/f11a63a/
 
 The published GitHub releases are `v0.4.0-alpha.1` and the `v0.7.0-beta.2–.4`
 pre-release line (latest published 2026-07-01). The lesson is written into
-[milestones.toml](../release/milestones.toml) itself: *"Do not advance until
+[milestones.toml](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/release/milestones.toml) itself: *"Do not advance until
 v0.6.0-beta.1 status = complete with 4/4 verified."*
 
 ---
@@ -369,10 +369,10 @@ Everything above can drift; these are the files CI keeps honest:
 | --- | --- |
 | What should I work on next? | [docs/plans/current-work.md](plans/current-work.md) (generated from the ledger) |
 | What is actually finished? | [docs/plans/optid-package-status.toml](plans/optid-package-status.toml) |
-| Which milestones can claim completion? | [release/milestones.toml](../release/milestones.toml) |
-| Is the evidence real? | [release/evidence/dragnet/LEDGER.md](../release/evidence/dragnet/LEDGER.md) + [Dragnet protocol](dragnet-protocol.md) |
+| Which milestones can claim completion? | [release/milestones.toml](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/release/milestones.toml) |
+| Is the evidence real? | [release/evidence/dragnet/LEDGER.md](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/release/evidence/dragnet/LEDGER.md) + [Dragnet protocol](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/dragnet-protocol.md) |
 | What is the objective? | [docs/SPEC-northstar.md](SPEC-northstar.md) (v1.0 accepted; v1.1 amendment proposed) |
-| What may agents do? | [AGENTS.md](../AGENTS.md), [docs/agent-protocol.md](agent-protocol.md) |
+| What may agents do? | [AGENTS.md](../AGENTS.md), [docs/agent-protocol.md](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/agent-protocol.md) |
 | How does the safety architecture work? | [docs/architecture/optid-d2-amendment.md](architecture/optid-d2-amendment.md) |
 | What happened in the field? | [docs/inbox/](inbox/README.md) and [release/evidence/](../release/evidence/) |
 
@@ -391,7 +391,7 @@ deleted generation at these preserved links:
 | `HANDOFF.md`, `HANDOFF-2026-06-26.md`, session handoffs | 2026-07-23 | [HANDOFF](https://github.com/Nan0pk/Rush-linux/blob/91b302e29c5a963629e046d97e0850b3a96685cf/HANDOFF.md) · [session handoff](https://github.com/Nan0pk/Rush-linux/blob/91b302e29c5a963629e046d97e0850b3a96685cf/docs/session-handoff-v0.5-to-v0.6.md) |
 | `VICTUS-RUNBOOK.md` — the physical-benchmark quick start for the maintainer's HP Victus | 2026-07-23 | [read it](https://github.com/Nan0pk/Rush-linux/blob/91b302e29c5a963629e046d97e0850b3a96685cf/VICTUS-RUNBOOK.md) |
 | `COMPLETE-AUDIT-REPORT.md` — the line-by-line July audit | 2026-07-23 | [read it](https://github.com/Nan0pk/Rush-linux/blob/91b302e29c5a963629e046d97e0850b3a96685cf/COMPLETE-AUDIT-REPORT.md) |
-| `CLAUDE.md` (first generation) | 2026-07-12 | re-added 2026-07-23; today's [CLAUDE.md](../CLAUDE.md) points at AGENTS.md only |
+| `CLAUDE.md` (first generation) | 2026-07-12 | re-added 2026-07-23; today's [CLAUDE.md](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/CLAUDE.md) points at AGENTS.md only |
 | `CURRENT_WORK.md` — hand-maintained work state | 2026-07-27 | replaced by the generated projection in [docs/plans/current-work.md](plans/current-work.md) |
 
 The July 23 cleanup
@@ -432,14 +432,14 @@ agentic.
    ([`149cd01`](https://github.com/Nan0pk/Rush-linux/commit/149cd01)); still
    the README's headline caveat.
 2. **Claims must carry transcripts.** Born from the C1 incident; enforced by
-   [Dragnet](dragnet-protocol.md); audited in July; refined by ADR 0029.
+   [Dragnet](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/dragnet-protocol.md); audited in July; refined by ADR 0029.
 3. **Pivot without pretending.** The custom-builder era, the graphify era, and
    the handoff-document era were all *deleted*, not silently forgotten.
 4. **Hardware is the honest bottleneck.** Everything software-side outran the
    two reference machines; the first real `--apply` run promptly found a real
    bug (August 22).
 5. **Agents are workforce, not authority.** ADRs 0025–0029 and the
-   [agent protocol](agent-protocol.md) keep merges reviewed, decisions
+   [agent protocol](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/docs/agent-protocol.md) keep merges reviewed, decisions
    ratifiable, and truthfulness non-negotiable.
 6. **The objective is one sentence.** Avoidable energy, bounded by a
    responsiveness floor — stable since Northstar v1.0 (June 14) through the

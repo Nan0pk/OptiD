@@ -61,7 +61,7 @@ package selector:
 - `docs/plans/work-plan-v2.md`
 - dated workspace/session plans and handoff fragments
 - `docs/plans/livedev-progress.json`
-- `ROADMAP.md` and `release/milestones.toml` when choosing an `optid` package
+- [`ROADMAP.md`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/ROADMAP.md) and [`release/milestones.toml`](https://github.com/Nan0pk/OptiD/blob/5d73a3a9277a74694d3162b406aa662076b32adc/release/milestones.toml) when choosing an `optid` package
 
 Release milestones answer whether a release claim is proven. The package
 ledger answers which `optid` construction work is active.
