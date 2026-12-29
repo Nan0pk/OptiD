@@ -234,6 +234,11 @@ support [PROVEN design — conservative default for a feature with 500ms latency
 | In-session MUX switch stability | 0 display blanks on Dell XPS 15 9530 (kernel 6.3+) | Write `0` to MUX switch sysfs; verify display stays on for 60 s |
 | PRIME env scan false-positive rate | < 1 % false positives vs. DRM client check | Compare env scan vs. debugfs client list across 100 app launches |
 
+> **Correction (2026-12-29, per [0027 §8](0027-linux-power-loss-accounting.md)).** RAPL's `gpu` domain is the
+> built-in graphics, so the two idle-power rows above cannot be tested with it.
+> Confirm D3cold in the card's PCI `power_state` file, then measure an on/off pair
+> on total power: the battery while unplugged, or a wall meter.
+
 * * *
 
 ## 5. Non-Goals

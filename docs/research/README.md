@@ -49,6 +49,7 @@ current completion plan, current-work selector, and package ledger remain author
 - [0024 — Non-bare-metal optid validation method](0024-non-bare-metal-optid-validation-method.md) — *governing evidence-class methodology (I2 basis)*
 - [0025 — OS goals and source-build reassessment](0025-os-goals-and-source-build-reassessment.md) — *governing primary-source recheck*
 - [0026 — Research corpus recheck and gap register](0026-research-corpus-recheck.md) — *2026-12-15 repairs, gaps G1–G8, conclusion check*
+- [0027 — How Linux can find where power is lost](0027-linux-power-loss-accounting.md) — *proposal; all hardware types; corrects 0004, 0011 and 0018; [sensor list](0027-linux-power-sensors.toml)*
 
 New numbered papers must be linked here with their disposition. The Rush-era
 `docmap.toml` registry and its machine checks are historical and are not part of

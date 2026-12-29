@@ -1,0 +1,625 @@
+# Linux interfaces that help trace lost power, on any hardware.
+#
+# Companion data for docs/research/0027-linux-power-loss-accounting.md.
+# Research data only: nothing in OptiD loads this file, and an entry here is
+# not permission to read or write anything.
+#
+# Source of truth: Linux at ec4bfec84a86f7dc056c3d44d7bf27e394e2c2d7
+# (2026-12-28, after v7.4). `source` is a path in that tree.
+#
+# step    total   = power leaving the battery or supply
+#         split   = watts or joules for one part
+#         sleep   = time a part spent in a low-power state
+#         blocker = what stopped a part from sleeping
+#         waker   = what woke it
+# access  user | root (root includes debugfs, raw registers and perf)
+# wakes   no      = reads a value the kernel already holds
+#         meter   = asks a sensor chip or firmware; cheap, but not free
+#         refuses = returns an error rather than waking a sleeping device
+#         yes     = can wake hardware; never read it inside a measuring window
+# since   first release that has it, only where that was checked
+# optid   true when optid-observe already reads at least part of it
+
+schema = 1
+
+# ---------------------------------------------------------------- total
+
+[[sensor]]
+id = "battery-energy"
+step = "total"
+reads = ["/sys/class/power_supply/*/energy_now", "/sys/class/power_supply/*/charge_now"]
+unit = "uWh, or uAh times voltage_now"
+hardware = "any machine with a battery"
+covers = "the whole machine, only while unplugged"
+access = "user"
+wakes = "meter"
+source = "drivers/acpi/battery.c"
+optid = false
+note = "Use the difference over a window. ACPI batteries are re-read at most once a second. Find batteries by type = Battery and skip scope = Device. Names vary: BAT0, macsmc-battery, qcom-battmgr-bat, sbs-*."
+
+[[sensor]]
+id = "battery-power"
+step = "total"
+reads = ["/sys/class/power_supply/*/power_now", "/sys/class/power_supply/*/current_now"]
+unit = "uW, or uA times voltage_now"
+hardware = "any machine with a battery"
+covers = "the whole machine while unplugged; the charging rate while plugged in"
+access = "user"
+wakes = "meter"
+source = "drivers/acpi/battery.c"
+optid = false
+note = "Often smoothed by the gauge. Prefer battery-energy."
+
+[[sensor]]
+id = "apple-smc-power"
+step = "total"
+reads = ["hwmon macsmc_hwmon power*_input"]
+unit = "uW"
+hardware = "Apple silicon"
+covers = "total system power, AC input and the 3.8 V rail, each labelled"
+access = "user"
+wakes = "meter"
+source = "drivers/hwmon/macsmc-hwmon.c"
+since = "6.19"
+optid = false
+
+[[sensor]]
+id = "rapl-psys"
+step = "total"
+reads = ["perf power/energy-psys/", "/sys/class/powercap/intel-rapl:*/energy_uj named psys"]
+unit = "J"
+hardware = "some Intel laptops"
+covers = "the platform, if the maker calibrated it"
+access = "root"
+wakes = "no"
+source = "arch/x86/events/rapl.c"
+optid = false
+note = "Check it against the battery through a load change before trusting it."
+
+[[sensor]]
+id = "amd-psys"
+step = "total"
+reads = ["/sys/class/drm/card*/device/gpu_metrics average_sys_power"]
+unit = "mW"
+hardware = "recent AMD APUs that report metrics v3.0"
+covers = "total system power, as firmware reports it"
+access = "user"
+wakes = "refuses"
+source = "drivers/gpu/drm/amd/pm/swsmu/smu14/smu_v14_0_0_ppt.c"
+optid = false
+note = "No independent check of its accuracy was found."
+
+[[sensor]]
+id = "acpi-power-meter"
+step = "total"
+reads = ["hwmon power_meter power1_average"]
+unit = "uW"
+hardware = "servers whose firmware provides an ACPI power meter"
+covers = "whatever the firmware says it covers, usually the supply input"
+access = "user"
+wakes = "meter"
+source = "drivers/hwmon/acpi_power_meter.c"
+optid = false
+
+[[sensor]]
+id = "psu-and-pmbus"
+step = "total"
+reads = ["hwmon power*_input"]
+unit = "uW"
+hardware = "servers, some desktop power supplies"
+covers = "one supply or one board regulator"
+access = "user"
+wakes = "meter"
+source = "drivers/hwmon/pmbus/pmbus_core.c"
+optid = false
+note = "About half of the roughly 130 drivers that can report power are PMBus drivers."
+
+# ---------------------------------------------------------------- split
+
+[[sensor]]
+id = "rapl-package"
+step = "split"
+reads = ["perf power/energy-pkg/", "/sys/class/powercap/intel-rapl:*/energy_uj"]
+unit = "J"
+hardware = "Intel and AMD x86"
+covers = "the CPU chip only"
+access = "root"
+wakes = "no"
+source = "arch/x86/events/rapl.c"
+optid = false
+note = "The raw counter is 32 bits wide. perf extends it; powercap wraps at max_energy_range_uj."
+
+[[sensor]]
+id = "rapl-parts"
+step = "split"
+reads = ["perf power/energy-cores/", "perf power/energy-gpu/", "perf power/energy-ram/", "perf power_core/energy-core/"]
+unit = "J"
+hardware = "Intel (cores, built-in graphics; RAM on servers), AMD (each core)"
+covers = "parts of the CPU chip"
+access = "root"
+wakes = "no"
+source = "arch/x86/events/rapl.c"
+optid = false
+note = "energy-gpu is the built-in graphics. It never measures a discrete GPU."
+
+[[sensor]]
+id = "amd-gpu-metrics"
+step = "split"
+reads = ["/sys/class/drm/card*/device/gpu_metrics"]
+unit = "mW"
+hardware = "AMD APUs and GPUs"
+covers = "on APUs: socket, all cores, each core, graphics; on v3.0 also NPU and discrete GPU"
+access = "user"
+wakes = "refuses"
+source = "drivers/gpu/drm/amd/include/kgd_pp_interface.h"
+optid = false
+note = "Binary and versioned. Check format_revision and content_revision; unset fields read 0xffff."
+
+[[sensor]]
+id = "gpu-hwmon"
+step = "split"
+reads = ["hwmon amdgpu power1_average", "hwmon i915 energy1_input", "hwmon xe energy*_input", "hwmon nouveau power1_input"]
+unit = "uW or uJ"
+hardware = "AMD GPUs, Intel discrete GPUs, older NVIDIA GPUs on nouveau"
+covers = "the graphics card or chip"
+access = "user"
+wakes = "yes"
+source = "drivers/gpu/drm/xe/xe_hwmon.c"
+optid = false
+note = "Intel's drivers wake the card to answer. amdgpu refuses instead. NVIDIA's own driver reports watts only through its NVML library, outside the kernel."
+
+[[sensor]]
+id = "resctrl-core-energy"
+step = "split"
+reads = ["/sys/fs/resctrl/mon_data/mon_PERF_PKG_*/core_energy", "/sys/fs/resctrl/mon_groups/*/mon_data/mon_PERF_PKG_*/core_energy"]
+unit = "J"
+hardware = "recent Intel servers with Application Energy Telemetry"
+covers = "core energy for a chosen group of tasks"
+access = "root"
+wakes = "no"
+source = "arch/x86/kernel/cpu/resctrl/intel_aet.c"
+since = "7.0"
+optid = false
+note = "The only per-task energy counter found in the kernel. It leaves out the L3 cache, memory and devices. Root mounts resctrl and creates the groups; the files can then be read by anyone."
+
+[[sensor]]
+id = "amd-hsmp"
+step = "split"
+reads = ["hwmon amd_hsmp_hwmon power1_input"]
+unit = "uW"
+hardware = "AMD EPYC"
+covers = "one CPU socket"
+access = "user"
+wakes = "meter"
+source = "drivers/platform/x86/amd/hsmp/hwmon.c"
+optid = false
+
+[[sensor]]
+id = "scmi-power"
+step = "split"
+reads = ["hwmon scmi_sensors power*_input", "powercap arm-scmi"]
+unit = "uW or uJ"
+hardware = "Arm platforms whose firmware offers it"
+covers = "whatever domains the firmware lists"
+access = "user"
+wakes = "meter"
+source = "drivers/hwmon/scmi-hwmon.c"
+optid = false
+
+[[sensor]]
+id = "rail-monitors"
+step = "split"
+reads = ["hwmon power1_input from the INA2xx family", "iio in_power*_raw"]
+unit = "uW"
+hardware = "development boards, Jetson-class boards, some servers"
+covers = "one supply rail each"
+access = "user"
+wakes = "meter"
+source = "drivers/hwmon/ina2xx.c"
+optid = false
+
+[[sensor]]
+id = "chromeos-ec-rails"
+step = "split"
+reads = ["iio cros-ec-pwrmon"]
+unit = "energy per rail"
+hardware = "Chromebooks whose controller supports it"
+covers = "each named supply rail"
+access = "user"
+wakes = "meter"
+source = "drivers/iio/adc/cros_ec_pwrmon.c"
+since = "after 7.4"
+optid = false
+
+[[sensor]]
+id = "acpi-fan-power"
+step = "split"
+reads = ["hwmon acpi_fan power1_input"]
+unit = "uW"
+hardware = "machines whose ACPI fan table lists power"
+covers = "one fan, from a firmware table"
+access = "user"
+wakes = "meter"
+source = "drivers/acpi/fan_hwmon.c"
+optid = false
+note = "A table value, not a measurement."
+
+[[sensor]]
+id = "energy-model"
+step = "split"
+reads = ["/sys/kernel/debug/energy_model/*"]
+unit = "power per performance level"
+hardware = "mostly Arm"
+covers = "CPU and some GPU domains"
+access = "root"
+wakes = "no"
+source = "kernel/power/energy_model.c"
+optid = false
+note = "An estimate built from device-tree or firmware values. Never report it as measured."
+
+# ---------------------------------------------------------------- sleep
+
+[[sensor]]
+id = "cpuidle"
+step = "sleep"
+reads = ["/sys/devices/system/cpu/cpu*/cpuidle/state*/time", "/sys/devices/system/cpu/cpu*/cpuidle/state*/usage"]
+unit = "us, count"
+hardware = "all"
+covers = "the state each CPU was asked to enter"
+access = "user"
+wakes = "no"
+source = "drivers/cpuidle/sysfs.c"
+optid = true
+note = "What the kernel requested, not what the chip did."
+
+[[sensor]]
+id = "cpuidle-misses"
+step = "sleep"
+reads = ["/sys/devices/system/cpu/cpu*/cpuidle/state*/above", "/sys/devices/system/cpu/cpu*/cpuidle/state*/below", "/sys/devices/system/cpu/cpu*/cpuidle/state*/rejected"]
+unit = "count"
+hardware = "all"
+covers = "how often the chosen state was too deep, too shallow or refused"
+access = "user"
+wakes = "no"
+source = "drivers/cpuidle/sysfs.c"
+optid = false
+
+[[sensor]]
+id = "lpit-residency"
+step = "sleep"
+reads = ["/sys/devices/system/cpu/cpuidle/low_power_idle_cpu_residency_us", "/sys/devices/system/cpu/cpuidle/low_power_idle_system_residency_us"]
+unit = "us"
+hardware = "Intel laptops whose firmware lists low-power idle"
+covers = "the whole chip (PC10) and the whole platform (SLP_S0)"
+access = "user"
+wakes = "no"
+source = "drivers/acpi/acpi_lpit.c"
+optid = false
+
+[[sensor]]
+id = "intel-package-states"
+step = "sleep"
+reads = ["perf cstate_pkg/c10-residency/", "perf cstate_pkg/c8-residency/", "perf cstate_pkg/c6-residency/"]
+unit = "time-stamp ticks"
+hardware = "Intel"
+covers = "how deeply the whole chip slept"
+access = "root"
+wakes = "no"
+source = "arch/x86/events/intel/cstate.c"
+optid = false
+
+[[sensor]]
+id = "hw-sleep"
+step = "sleep"
+reads = ["/sys/power/suspend_stats/last_hw_sleep", "/sys/power/suspend_stats/total_hw_sleep"]
+unit = "us"
+hardware = "Intel and AMD laptops"
+covers = "how much of a suspend was real hardware sleep"
+access = "user"
+wakes = "no"
+source = "kernel/power/main.c"
+optid = false
+
+[[sensor]]
+id = "amd-s0i3"
+step = "sleep"
+reads = ["/sys/kernel/debug/amd_pmc/s0ix_stats", "/sys/kernel/debug/amd_pmc/smu_fw_info"]
+unit = "us, plus active time per block"
+hardware = "AMD laptops"
+covers = "the last suspend, block by block"
+access = "root"
+wakes = "meter"
+source = "drivers/platform/x86/amd/pmc/pmc.c"
+optid = false
+
+[[sensor]]
+id = "genpd-idle"
+step = "sleep"
+reads = ["/sys/kernel/debug/pm_genpd/*/idle_states", "/sys/kernel/debug/pm_genpd/pm_genpd_summary"]
+unit = "ms, count"
+hardware = "Arm and RISC-V systems"
+covers = "every power domain, up to the whole chip"
+access = "root"
+wakes = "no"
+source = "drivers/pmdomain/core.c"
+optid = false
+
+[[sensor]]
+id = "qualcomm-sleep"
+step = "sleep"
+reads = ["/sys/kernel/debug/qcom_stats/*"]
+unit = "count, time"
+hardware = "Qualcomm, including Snapdragon X"
+covers = "the chip's lowest states, plus GPU, display, audio and modem blocks"
+access = "root"
+wakes = "no"
+source = "drivers/soc/qcom/qcom_stats.c"
+optid = false
+
+[[sensor]]
+id = "device-runtime-pm"
+step = "sleep"
+reads = ["/sys/bus/*/devices/*/power/runtime_status", "/sys/bus/*/devices/*/power/runtime_active_time", "/sys/bus/*/devices/*/power/runtime_suspended_time"]
+unit = "state, ms"
+hardware = "all"
+covers = "each device"
+access = "user"
+wakes = "no"
+source = "drivers/base/power/sysfs.c"
+optid = true
+
+[[sensor]]
+id = "pci-power-state"
+step = "sleep"
+reads = ["/sys/bus/pci/devices/*/power_state"]
+unit = "D0 to D3cold"
+hardware = "all with PCI"
+covers = "whether a PCI device, such as a discrete GPU, is really off"
+access = "user"
+wakes = "no"
+source = "drivers/pci/pci-sysfs.c"
+optid = false
+note = "D3cold is the state that matters for a discrete GPU. runtime_status alone does not show it."
+
+[[sensor]]
+id = "pcie-link-sleep"
+step = "sleep"
+reads = ["/sys/bus/pci/devices/*/link/l1_aspm", "/sys/module/pcie_aspm/parameters/policy"]
+unit = "on or off"
+hardware = "all with PCIe"
+covers = "whether each link is allowed to sleep"
+access = "user"
+wakes = "no"
+source = "drivers/pci/pcie/aspm.c"
+optid = true
+note = "PCs follow the BIOS unless a policy is chosen. Machines described by device tree, mostly Arm, start with link sleep on. optid-observe reads l1_aspm but not the policy."
+
+[[sensor]]
+id = "sata-link-sleep"
+step = "sleep"
+reads = ["/sys/class/scsi_host/*/link_power_management_policy"]
+unit = "policy name"
+hardware = "machines with SATA"
+covers = "the policy, not the link's real state"
+access = "user"
+wakes = "no"
+source = "drivers/ata/libata-sata.c"
+optid = true
+
+[[sensor]]
+id = "gpu-idle-residency"
+step = "sleep"
+reads = ["/sys/class/drm/card*/gt/gt*/rc6_residency_ms", "/sys/class/drm/card*/device/tile*/gt*/gtidle/idle_residency_ms", "/sys/kernel/debug/dri/*/amdgpu_gfxoff_residency"]
+unit = "ms, or percent for amdgpu"
+hardware = "Intel and AMD graphics"
+covers = "how long the graphics engine was off"
+access = "user for Intel, root for AMD"
+wakes = "yes"
+source = "drivers/gpu/drm/i915/gt/intel_gt_sysfs_pm.c"
+optid = false
+
+[[sensor]]
+id = "panel-self-refresh"
+step = "sleep"
+reads = ["/sys/kernel/debug/dri/*/i915_edp_psr_status", "/sys/kernel/debug/dri/*/i915_dmc_info"]
+unit = "state, counters"
+hardware = "Intel graphics"
+covers = "whether the display path sleeps between frames"
+access = "root"
+wakes = "yes"
+source = "drivers/gpu/drm/i915/display/intel_dmc.c"
+optid = false
+
+[[sensor]]
+id = "screen-state"
+step = "sleep"
+reads = ["/sys/class/drm/card*-*/enabled", "/sys/class/drm/card*-*/dpms", "/sys/class/backlight/*/actual_brightness"]
+unit = "enabled or disabled, On or Off, brightness step"
+hardware = "all with a screen"
+covers = "whether each screen is lit, and how bright the built-in one is"
+access = "user"
+wakes = "meter"
+source = "drivers/gpu/drm/drm_sysfs.c"
+optid = true
+note = "optid-observe reads brightness but not whether a screen is lit."
+
+[[sensor]]
+id = "audio-codec-sleep"
+step = "sleep"
+reads = ["/sys/class/sound/hwC*D*/power_on_acct", "/sys/class/sound/hwC*D*/power_off_acct"]
+unit = "ms"
+hardware = "PCs with HD Audio"
+covers = "how long each audio chip was on and off"
+access = "user"
+wakes = "no"
+source = "sound/hda/common/sysfs.c"
+optid = false
+
+# -------------------------------------------------------------- blocker
+
+[[sensor]]
+id = "intel-latency-requests"
+step = "blocker"
+reads = ["/sys/kernel/debug/pmc_core/ltr_show"]
+unit = "ns"
+hardware = "Intel"
+covers = "how much delay each chipset block will accept; a small non-zero value holds the chip awake"
+access = "root"
+wakes = "meter"
+source = "drivers/platform/x86/intel/pmc/core.c"
+optid = false
+note = "Never write the neighbouring ltr_ignore file."
+
+[[sensor]]
+id = "intel-sleep-blockers"
+step = "blocker"
+reads = ["/sys/kernel/debug/pmc_core/s0ix_blocker", "/sys/kernel/debug/pmc_core/substate_requirements"]
+unit = "counters, flags"
+hardware = "s0ix_blocker: Lunar Lake and newer"
+covers = "which block kept the platform out of its deepest state"
+access = "root"
+wakes = "meter"
+source = "drivers/platform/x86/intel/pmc/core.c"
+optid = false
+
+[[sensor]]
+id = "intel-package-blockers"
+step = "blocker"
+reads = ["/sys/kernel/debug/pmc_core/pkgc_blocker_residency_show", "/sys/kernel/debug/pmc_core/pkgc_ltr_blocker_show"]
+unit = "time per named cause"
+hardware = "Nova Lake"
+covers = "how long each block (display, graphics, NPU, camera, memory path) kept the chip awake"
+access = "root"
+wakes = "meter"
+source = "drivers/platform/x86/intel/pmc/nvl.c"
+since = "7.2"
+optid = false
+note = "The closest thing in the kernel to a direct answer. None of the 23 tools checked reads it."
+
+[[sensor]]
+id = "amd-idle-mask"
+step = "blocker"
+reads = ["/sys/kernel/debug/amd_pmc/amd_pmc_idlemask"]
+unit = "bit mask"
+hardware = "AMD laptops"
+covers = "blocks that are not idle"
+access = "root"
+wakes = "meter"
+source = "drivers/platform/x86/amd/pmc/pmc.c"
+optid = false
+
+[[sensor]]
+id = "runtime-pm-permission"
+step = "blocker"
+reads = ["/sys/bus/*/devices/*/power/control", "/sys/bus/*/devices/*/power/runtime_usage"]
+unit = "on or auto, count"
+hardware = "all"
+covers = "whether the device may sleep, and how many users hold it"
+access = "user"
+wakes = "no"
+source = "drivers/base/power/sysfs.c"
+optid = true
+note = "The PCI core starts devices at 'on' (pm_runtime_forbid). runtime_usage needs CONFIG_PM_ADVANCED_DEBUG; optid-observe reads control only."
+
+[[sensor]]
+id = "cpu-latency-requests"
+step = "blocker"
+reads = ["/dev/cpu_dma_latency", "/sys/devices/system/cpu/cpu*/power/pm_qos_resume_latency_us", "trace power:pm_qos_add_request"]
+unit = "us"
+hardware = "all"
+covers = "software that forbids deep CPU sleep"
+access = "root for the device and the trace, user for the per-CPU file"
+wakes = "no"
+source = "kernel/power/qos.c"
+optid = false
+note = "Open the device read-only and read 4 raw bytes, not text; opening it adds only a harmless default request. optid-observe opens /sys/kernel/debug/pm_qos/cpu_latency_constraints instead, which no kernel checked provides."
+
+[[sensor]]
+id = "nvme-sleep-limit"
+step = "blocker"
+reads = ["/sys/class/nvme/nvme*/power/pm_qos_latency_tolerance_us"]
+unit = "us"
+hardware = "all with an NVMe SSD"
+covers = "how much wake-up delay is allowed, which decides the sleep states the SSD may use"
+access = "user"
+wakes = "no"
+source = "drivers/nvme/host/core.c"
+optid = false
+
+[[sensor]]
+id = "wifi-power-save"
+step = "blocker"
+reads = ["nl80211 NL80211_CMD_GET_POWER_SAVE"]
+unit = "on or off"
+hardware = "all with Wi-Fi"
+covers = "whether the radio may doze between packets"
+access = "user"
+wakes = "no"
+source = "net/wireless/nl80211.c"
+optid = false
+note = "This is what 'iw dev <name> get power_save' prints."
+
+[[sensor]]
+id = "acpi-power-switch"
+step = "blocker"
+reads = ["/sys/bus/acpi/devices/LNXPOWER:*/resource_in_use"]
+unit = "0 or 1"
+hardware = "x86 with ACPI"
+covers = "whether Linux holds a named power switch on, such as a GPU slot"
+access = "user"
+wakes = "no"
+source = "drivers/acpi/power.c"
+optid = false
+note = "The path file beside it names the switch. 0 means Linux released it; firmware may still ignore that."
+
+[[sensor]]
+id = "arm-supplies"
+step = "blocker"
+reads = ["/sys/kernel/debug/regulator/regulator_summary", "/sys/kernel/debug/clk/clk_summary", "/sys/kernel/debug/interconnect/interconnect_summary"]
+unit = "state per supply, clock and bus"
+hardware = "mostly Arm"
+covers = "who keeps a supply, clock or memory path on"
+access = "root"
+wakes = "no"
+source = "drivers/regulator/core.c"
+optid = false
+
+# ---------------------------------------------------------------- waker
+
+[[sensor]]
+id = "interrupts"
+step = "waker"
+reads = ["/proc/interrupts"]
+unit = "count"
+hardware = "all"
+covers = "which device interrupted which CPU"
+access = "user"
+wakes = "no"
+source = "kernel/irq/proc.c"
+optid = false
+
+[[sensor]]
+id = "wake-events"
+step = "waker"
+reads = ["trace timer:hrtimer_expire_entry", "trace irq:irq_handler_entry", "trace sched:sched_waking", "trace workqueue:workqueue_execute_start", "trace power:cpu_idle"]
+unit = "events"
+hardware = "all"
+covers = "the timer, interrupt, task or worker that ended an idle period"
+access = "root"
+wakes = "no"
+source = "include/trace/events/power.h"
+optid = false
+note = "Tracing costs power itself. Record for seconds, not for a whole measuring window."
+
+[[sensor]]
+id = "suspend-wakeups"
+step = "waker"
+reads = ["/sys/class/wakeup/*/event_count", "/sys/power/pm_wakeup_irq"]
+unit = "count"
+hardware = "all"
+covers = "what can end or did end a suspend, not what ends normal idle"
+access = "user"
+wakes = "no"
+source = "drivers/base/power/wakeup_stats.c"
+optid = true
+note = "optid-observe reads the wakeup class but not pm_wakeup_irq."
