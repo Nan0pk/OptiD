@@ -1,11 +1,11 @@
 use std::env;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use crate::types::EnergyInfo;
-use crate::utils::get_sysfs_root;
+use crate::utils::{battery_folders, get_sysfs_root, says};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EnergySource {
@@ -16,11 +16,16 @@ pub enum EnergySource {
 #[derive(Debug, Clone)]
 pub struct EnergySample {
     pub time: Instant,
+    /// The counter's total. Coulombs instead of joules when `volts` is set.
     pub joules: f64,
+    /// Set only for a battery that counts charge.
+    pub volts: Option<f64>,
     pub on_ac: Option<bool>,
 }
 
 impl EnergySource {
+    /// Pick what to measure. `RUSHBENCH_ENERGY_SOURCE` decides if it is set to
+    /// `battery` or `rapl`.
     pub fn detect() -> Result<Self, String> {
         if let Ok(mocked_type) = env::var("RUSHBENCH_MOCK_ENERGY_SOURCE") {
             match mocked_type.as_str() {
@@ -30,64 +35,40 @@ impl EnergySource {
             }
         }
 
-        let sysfs_root = get_sysfs_root();
-
-        // Explicit source preference (e.g. RUSHBENCH_ENERGY_SOURCE=battery for laptop runs
-        // where RAPL under-counts by ~30-50% vs whole-system draw)
-        if let Ok(preferred) = env::var("RUSHBENCH_ENERGY_SOURCE") {
-            match preferred.as_str() {
-                "battery" => {
-                    let power_supply = sysfs_root.join("sys/class/power_supply");
-                    if let Ok(entries) = fs::read_dir(&power_supply) {
-                        for entry in entries.filter_map(Result::ok) {
-                            if entry.file_name().to_string_lossy().starts_with("BAT") {
-                                let path = entry.path().join("energy_now");
-                                if path.exists() {
-                                    return Ok(EnergySource::Battery(path));
-                                }
-                            }
-                        }
-                    }
-                    return Err("battery_not_available".to_string());
-                }
-                "rapl" => {
-                    let rapl = sysfs_root.join("sys/class/powercap/intel-rapl:0/energy_uj");
-                    if rapl.exists() && fs::read_to_string(&rapl).is_ok() {
-                        return Ok(EnergySource::Rapl(rapl));
-                    }
-                    return Err("rapl_not_available".to_string());
-                }
-                "auto" => {} // fall through to auto-detect below
-                other => return Err(format!("unknown RUSHBENCH_ENERGY_SOURCE: {other}")),
-            }
+        let rapl = get_sysfs_root().join("sys/class/powercap/intel-rapl:0/energy_uj");
+        let readable_rapl = fs::read_to_string(&rapl)
+            .is_ok()
+            .then(|| EnergySource::Rapl(rapl.clone()));
+        match env::var("RUSHBENCH_ENERGY_SOURCE").as_deref() {
+            Ok("battery") => return Self::battery().ok_or("battery_not_available".to_string()),
+            Ok("rapl") => return readable_rapl.ok_or("rapl_not_available".to_string()),
+            Ok("auto") | Err(_) => {}
+            Ok(other) => return Err(format!("unknown RUSHBENCH_ENERGY_SOURCE: {other}")),
         }
 
-        // Prioritize RAPL if it exists and is readable by the current process
-        let rapl = sysfs_root.join("sys/class/powercap/intel-rapl:0/energy_uj");
-        if rapl.exists() && fs::read_to_string(&rapl).is_ok() {
-            return Ok(EnergySource::Rapl(rapl));
-        }
+        // Unplugged, the battery covers the whole machine and RAPL only the CPU
+        // chip. Plugged in, the battery shows how fast it charges.
+        let found = if read_on_ac() == Some(false) {
+            Self::battery().or(readable_rapl)
+        } else {
+            readable_rapl.or_else(Self::battery)
+        };
+        found
+            // An unreadable RAPL still explains itself when it is sampled.
+            .or_else(|| rapl.exists().then_some(EnergySource::Rapl(rapl)))
+            .ok_or("no_energy_counter".to_string())
+    }
 
-        let power_supply = sysfs_root.join("sys/class/power_supply");
-        if let Ok(entries) = fs::read_dir(power_supply) {
-            for entry in entries.filter_map(Result::ok) {
-                let name = entry.file_name();
-                let name_str = name.to_string_lossy();
-                if name_str.starts_with("BAT") {
-                    let path = entry.path().join("energy_now");
-                    if path.exists() {
-                        return Ok(EnergySource::Battery(path));
-                    }
-                }
-            }
-        }
-
-        // Fallback to RAPL even if not readable (will fail on sample, which is expected)
-        if rapl.exists() {
-            return Ok(EnergySource::Rapl(rapl));
-        }
-
-        Err("no_energy_counter".to_string())
+    /// The machine's battery, whether it counts energy or charge.
+    fn battery() -> Option<Self> {
+        let mut folders = battery_folders();
+        // With two batteries, only the one in use moves.
+        folders.sort_by_key(|folder| !says(folder, "status", "Discharging"));
+        folders
+            .iter()
+            .flat_map(|folder| ["energy_now", "charge_now"].map(|file| folder.join(file)))
+            .find(|path| path.exists())
+            .map(EnergySource::Battery)
     }
 
     pub fn sample(&self) -> io::Result<EnergySample> {
@@ -99,39 +80,38 @@ impl EnergySource {
             return Ok(EnergySample {
                 time,
                 joules,
+                volts: None,
                 on_ac,
             });
         }
 
-        match self {
+        let (joules, volts) = match self {
             EnergySource::Battery(path) => {
-                let text = fs::read_to_string(path)?;
-                let raw_uwh: u64 = text
-                    .trim()
-                    .parse()
-                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-                let joules = (raw_uwh as f64) * 0.0036;
-                Ok(EnergySample {
-                    time,
-                    joules,
-                    on_ac,
-                })
+                // Millionths of a watt-hour, or of an amp-hour.
+                let total = read_number(path)? * 0.0036;
+                let volts = path
+                    .ends_with("charge_now")
+                    .then(|| read_number(&path.with_file_name("voltage_now")))
+                    .transpose()?;
+                (total, volts.map(|microvolts| microvolts * 1e-6))
             }
-            EnergySource::Rapl(path) => {
-                let text = fs::read_to_string(path)?;
-                let raw_uj: u64 = text
-                    .trim()
-                    .parse()
-                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-                let joules = (raw_uj as f64) * 1e-6;
-                Ok(EnergySample {
-                    time,
-                    joules,
-                    on_ac,
-                })
-            }
-        }
+            EnergySource::Rapl(path) => (read_number(path)? * 1e-6, None),
+        };
+        Ok(EnergySample {
+            time,
+            joules,
+            volts,
+            on_ac,
+        })
     }
+}
+
+fn read_number(path: &Path) -> io::Result<f64> {
+    let number: u64 = fs::read_to_string(path)?
+        .trim()
+        .parse()
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    Ok(number as f64)
 }
 
 /// Above this average draw, a battery-counter window is a reporting step rather
@@ -158,7 +138,7 @@ pub fn calculate_window(
         return Err("zero_duration_window".to_string());
     }
 
-    let delta_joules = match source {
+    let mut delta_joules = match source {
         EnergySource::Battery(_) => {
             if end.joules > start.joules {
                 return Err("counter_wrap".to_string());
@@ -172,6 +152,11 @@ pub fn calculate_window(
             end.joules - start.joules
         }
     };
+    // The voltage drifts while the battery drains. Multiplying each total by its
+    // own voltage would turn that drift into energy, so only the change counts.
+    if let (Some(first), Some(last)) = (start.volts, end.volts) {
+        delta_joules *= (first + last) / 2.0;
+    }
 
     // A battery charge counter pinned at full reports no change at all, then
     // dumps the accumulated discharge into whichever later window it lands in.
@@ -232,20 +217,13 @@ pub fn read_on_ac() -> Option<bool> {
 
     let sysfs_root = get_sysfs_root();
     let entries = fs::read_dir(sysfs_root.join("sys/class/power_supply")).ok()?;
-    let mut saw_battery = false;
     let mut saw_mains = false;
     let mut any_mains_online = false;
 
     for entry in entries.filter_map(Result::ok) {
         let path = entry.path();
         let kind = fs::read_to_string(path.join("type")).unwrap_or_default();
-        let kind = kind.trim();
-        if kind.eq_ignore_ascii_case("Battery") {
-            saw_battery = true;
-            continue;
-        }
-
-        if matches!(kind, "Mains" | "USB" | "USB_C" | "USB_PD") {
+        if matches!(kind.trim(), "Mains" | "USB" | "USB_C" | "USB_PD") {
             saw_mains = true;
             if let Ok(online) = fs::read_to_string(path.join("online")) {
                 if online.trim() == "1" {
@@ -257,9 +235,7 @@ pub fn read_on_ac() -> Option<bool> {
 
     if saw_mains {
         Some(any_mains_online)
-    } else if saw_battery {
-        Some(false)
     } else {
-        None
+        (!battery_folders().is_empty()).then_some(false)
     }
 }
