@@ -23,7 +23,7 @@ Read these before implementation:
 active_general = "T1"
 active_safety = "D1"
 ready_parallel = ["D2", "I1", "R1", "R2", "R3"]
-other_merged_incomplete = []
+other_merged_incomplete = ["O1"]
 unlocks_after_active_general = ["T2"]
 unlocks_after_active_safety = ["D4"]
 ```

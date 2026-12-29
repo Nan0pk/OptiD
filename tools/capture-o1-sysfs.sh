@@ -138,8 +138,13 @@ if [[ -d "$CPU_ROOT" ]]; then
     done
 fi
 
-# ── PM QoS (debugfs; usually root-only) ──────────────────────────────────────
-emit_file /sys/kernel/debug/pm_qos/cpu_latency_constraints
+# ── CPU wake-up limit (usually root-only; answers with four raw bytes) ───────
+LATENCY=/dev/cpu_dma_latency
+if [[ -r "$LATENCY" ]]; then
+    printf 'F\t%s\t%s\n' "$LATENCY" "$(od -An -N4 -td4 "$LATENCY" | tr -d ' ')"
+elif [[ -e "$LATENCY" ]]; then
+    printf 'U\t%s\n' "$LATENCY"
+fi
 
 # ── storage link-power surfaces ──────────────────────────────────────────────
 SCSI_ROOT=/sys/class/scsi_host
