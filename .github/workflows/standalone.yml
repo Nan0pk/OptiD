@@ -53,7 +53,7 @@ jobs:
             docker run --rm --network none --cap-drop ALL --security-opt=no-new-privileges \
               --user "$(id -u):$(id -g)" -e HOME=/tmp \
               -v "$RUNNER_TEMP/portable/OptiD-linux-x86_64:/optid:ro" "$image" \
-              bash -ec '/optid/optid-run observe && /optid/optid-run preview && /optid/optid-run simulate > /tmp/sim.json && grep -q "\"matrix_passed\": true" /tmp/sim.json'
+              bash -ec '/optid/optid-run observe && /optid/optid-run losses --seconds 2 && /optid/optid-run preview && /optid/optid-run simulate > /tmp/sim.json && grep -q "\"matrix_passed\": true" /tmp/sim.json'
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: matrix.runner == 'ubuntu-22.04'
@@ -62,4 +62,44 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.sha256
+          if-no-files-found: error
+  losses:
+    # One file for each processor type, tried on distributions old and new.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build a loss check that needs nothing installed
+        run: |
+          set -euo pipefail
+          target=$(uname -m)-unknown-linux-musl
+          rustup target add "$target"
+          cargo test --locked -p optid-losses
+          cargo build --locked --release -p optid-losses --target "$target"
+          file=optid-losses-$(uname -m)
+          install -D -m755 "target/$target/release/optid-losses" "dist/$file"
+          if readelf --program-headers "dist/$file" | grep INTERP; then exit 1; fi
+          (cd dist; sha256sum "$file" > "$file.sha256")
+          echo "file=$file" >> "$GITHUB_ENV"
+      - name: Run it on other distributions
+        run: |
+          set -euo pipefail
+          for image in alpine:latest debian:11 ubuntu:18.04 fedora:latest opensuse/leap:latest; do
+            echo "$image"
+            docker run --rm --network none --read-only --cap-drop ALL \
+              --security-opt=no-new-privileges --user 65534:65534 \
+              -v "$PWD/dist/$file:/optid-losses:ro" "$image" \
+              /optid-losses --seconds 2 --json > answer.json
+            python3 -c 'import json; assert json.load(open("answer.json"))["machine"]["form"] == "container"'
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ env.file }}
+          path: dist/
           if-no-files-found: error

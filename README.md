@@ -36,6 +36,7 @@ are development snapshots. [Bundle and installation guide](docs/USAGE.md).
 
 | Goal | From the project or bundle directory |
 | --- | --- |
+| Find parts that should be asleep and are not | `./optid-run losses` |
 | Read two device samples a second apart | `./optid-run observe --samples 2` |
 | Save one decision for analysis | `./optid-run preview --json > decision.json` |
 | Watch successive previews until Ctrl+C | `./optid-run monitor` |
@@ -55,6 +56,7 @@ Automatic hardware tuning remains experimental.
 - [User and packager guide](docs/USAGE.md) · [Development checks](AGENTS.md)
 - [Why OptiD split from Rush](docs/ORIGINS.md) · [Research and engineering decisions](docs/RESEARCH.md)
 - [Current work](docs/plans/current-work.md) · [Package status and outstanding evidence](docs/plans/optid-package-status.toml)
-- [Daemon](crates/optid/) · [Control client](crates/optctl/) · [Benchmark tool](crates/rushbench/)
+- [Where power is lost, and the plan for it](docs/plans/power-loss-plan.md)
+- [Daemon](crates/optid/) · [Control client](crates/optctl/) · [Loss check](crates/losses/) · [Benchmark tool](crates/rushbench/)
 
 [Apache 2.0](LICENSE) · [Original contributors](AUTHORS)

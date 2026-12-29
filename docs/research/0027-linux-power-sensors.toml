@@ -18,7 +18,7 @@
 #         refuses = returns an error rather than waking a sleeping device
 #         yes     = can wake hardware; never read it inside a measuring window
 # since   first release that has it, only where that was checked
-# optid   true when optid-observe already reads at least part of it
+# optid   true when optid-observe or optid-losses reads at least part of it
 
 schema = 1
 
@@ -34,7 +34,7 @@ covers = "the whole machine, only while unplugged"
 access = "user"
 wakes = "meter"
 source = "drivers/acpi/battery.c"
-optid = false
+optid = true
 note = "Use the difference over a window. ACPI batteries are re-read at most once a second. Find batteries by type = Battery and skip scope = Device. Names vary: BAT0, macsmc-battery, qcom-battmgr-bat, sbs-*."
 
 [[sensor]]
@@ -47,7 +47,7 @@ covers = "the whole machine while unplugged; the charging rate while plugged in"
 access = "user"
 wakes = "meter"
 source = "drivers/acpi/battery.c"
-optid = false
+optid = true
 note = "Often smoothed by the gauge. Prefer battery-energy."
 
 [[sensor]]
@@ -61,7 +61,7 @@ access = "user"
 wakes = "meter"
 source = "drivers/hwmon/macsmc-hwmon.c"
 since = "6.19"
-optid = false
+optid = true
 
 [[sensor]]
 id = "rapl-psys"
@@ -73,7 +73,7 @@ covers = "the platform, if the maker calibrated it"
 access = "root"
 wakes = "no"
 source = "arch/x86/events/rapl.c"
-optid = false
+optid = true
 note = "Check it against the battery through a load change before trusting it."
 
 [[sensor]]
@@ -99,7 +99,7 @@ covers = "whatever the firmware says it covers, usually the supply input"
 access = "user"
 wakes = "meter"
 source = "drivers/hwmon/acpi_power_meter.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "psu-and-pmbus"
@@ -111,7 +111,7 @@ covers = "one supply or one board regulator"
 access = "user"
 wakes = "meter"
 source = "drivers/hwmon/pmbus/pmbus_core.c"
-optid = false
+optid = true
 note = "About half of the roughly 130 drivers that can report power are PMBus drivers."
 
 # ---------------------------------------------------------------- split
@@ -126,7 +126,7 @@ covers = "the CPU chip only"
 access = "root"
 wakes = "no"
 source = "arch/x86/events/rapl.c"
-optid = false
+optid = true
 note = "The raw counter is 32 bits wide. perf extends it; powercap wraps at max_energy_range_uj."
 
 [[sensor]]
@@ -139,7 +139,7 @@ covers = "parts of the CPU chip"
 access = "root"
 wakes = "no"
 source = "arch/x86/events/rapl.c"
-optid = false
+optid = true
 note = "energy-gpu is the built-in graphics. It never measures a discrete GPU."
 
 [[sensor]]
@@ -165,7 +165,7 @@ covers = "the graphics card or chip"
 access = "user"
 wakes = "yes"
 source = "drivers/gpu/drm/xe/xe_hwmon.c"
-optid = false
+optid = true
 note = "Intel's drivers wake the card to answer. amdgpu refuses instead. NVIDIA's own driver reports watts only through its NVML library, outside the kernel."
 
 [[sensor]]
@@ -192,7 +192,7 @@ covers = "one CPU socket"
 access = "user"
 wakes = "meter"
 source = "drivers/platform/x86/amd/hsmp/hwmon.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "scmi-power"
@@ -204,7 +204,7 @@ covers = "whatever domains the firmware lists"
 access = "user"
 wakes = "meter"
 source = "drivers/hwmon/scmi-hwmon.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "rail-monitors"
@@ -216,7 +216,7 @@ covers = "one supply rail each"
 access = "user"
 wakes = "meter"
 source = "drivers/hwmon/ina2xx.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "chromeos-ec-rails"
@@ -241,7 +241,7 @@ covers = "one fan, from a firmware table"
 access = "user"
 wakes = "meter"
 source = "drivers/acpi/fan_hwmon.c"
-optid = false
+optid = true
 note = "A table value, not a measurement."
 
 [[sensor]]
@@ -294,7 +294,7 @@ covers = "the whole chip (PC10) and the whole platform (SLP_S0)"
 access = "user"
 wakes = "no"
 source = "drivers/acpi/acpi_lpit.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "intel-package-states"
@@ -318,7 +318,7 @@ covers = "how much of a suspend was real hardware sleep"
 access = "user"
 wakes = "no"
 source = "kernel/power/main.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "amd-s0i3"
@@ -378,7 +378,7 @@ covers = "whether a PCI device, such as a discrete GPU, is really off"
 access = "user"
 wakes = "no"
 source = "drivers/pci/pci-sysfs.c"
-optid = false
+optid = true
 note = "D3cold is the state that matters for a discrete GPU. runtime_status alone does not show it."
 
 [[sensor]]
@@ -453,7 +453,7 @@ covers = "how long each audio chip was on and off"
 access = "user"
 wakes = "no"
 source = "sound/hda/common/sysfs.c"
-optid = false
+optid = true
 
 # -------------------------------------------------------------- blocker
 
@@ -531,7 +531,7 @@ covers = "software that forbids deep CPU sleep"
 access = "root for the device and the trace, user for the per-CPU file"
 wakes = "no"
 source = "kernel/power/qos.c"
-optid = false
+optid = true
 note = "Open the device read-only and read 4 raw bytes, not text; opening it adds only a harmless default request. optid-observe opens /sys/kernel/debug/pm_qos/cpu_latency_constraints instead, which no kernel checked provides."
 
 [[sensor]]
@@ -544,7 +544,7 @@ covers = "how much wake-up delay is allowed, which decides the sleep states the 
 access = "user"
 wakes = "no"
 source = "drivers/nvme/host/core.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "wifi-power-save"
@@ -596,7 +596,7 @@ covers = "which device interrupted which CPU"
 access = "user"
 wakes = "no"
 source = "kernel/irq/proc.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "wake-events"

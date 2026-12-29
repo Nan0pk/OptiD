@@ -1,0 +1,22 @@
+[package]
+name = "optid-losses"
+description = "Read-only check for parts of a Linux machine that should be asleep and are not"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+# Deliberately small: no libc, D-Bus or async runtime, so one static file runs
+# on any distribution.
+[lib]
+name = "optid_losses"
+path = "src/lib.rs"
+
+[[bin]]
+name = "optid-losses"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

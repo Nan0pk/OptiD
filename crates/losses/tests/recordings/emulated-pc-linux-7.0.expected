@@ -1,0 +1,23 @@
+Emulated Test PC, Linux 7.0.0-56-generic, watched for 20 seconds, CPU 0% busy
+
+POWER
+  Whole machine               9.0 W, from the battery's own power figure, which may be smoothed
+
+SHOULD BE ASLEEP
+  Intel Ethernet (0000:02:00.0): awake the whole time. No cable is connected
+
+WORTH CHECKING
+  AMD graphics card (0000:03:00.0): asleep, but still has power (D0). Only D3cold cuts its power
+  SSD nvme0: its own sleep is not in use. Either it has none, or Linux switched it off
+
+AWAKE BECAUSE IT IS IN USE
+  Screen (Virtual-1): lit
+
+ASLEEP OR ALLOWED TO SLEEP
+  Sound chip (QEMU Generic): asleep the whole time
+
+THIS MACHINE DOES NOT SAY
+  Disk link host0: cannot sleep. The disk or its controller does not support it
+  CPU cores: this machine does not report core sleep
+  Whole CPU chip: Linux does not report its deep sleep here
+Not offered by this machine: cpuidle, hw-sleep, lpit-residency, nvme-sleep-limit, rapl-package

@@ -2,6 +2,7 @@
 
 Status: research proposal. Documentation and data only. This paper changes no
 package status, authorizes no hardware write, and claims no saving for OptiD.
+The build steps are in [the power-loss plan](../plans/power-loss-plan.md).
 
 Date: 2026-12-29. Baseline: OptiD `main` at `70ca032d`. Kernel source read at
 [`ec4bfec84a86`](https://github.com/torvalds/linux/tree/ec4bfec84a86f7dc056c3d44d7bf27e394e2c2d7),

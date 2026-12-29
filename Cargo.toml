@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/optid",
+    "crates/losses",
     "crates/optctl",
     "crates/rushbench",
 ]
