@@ -6,6 +6,7 @@
 //! without touching kernel or daemon state.
 
 use std::fs;
+use std::io::{ErrorKind, Read as _};
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -74,29 +75,30 @@ fn o1_production_off_mode_reports_zero_runtime_reads() {
 }
 
 #[test]
-fn o1_production_pm_qos_preserves_kernel_read_errors() {
-    let path = "/sys/kernel/debug/pm_qos/cpu_latency_constraints";
-    let before = fs::read_to_string(path).err().map(|error| error.kind());
-    let report = observe("observe", &[]);
-    let after = fs::read_to_string(path).err().map(|error| error.kind());
-    // Compare only a stable error across the sampling window. A readable
-    // debugfs surface or a concurrent mount change has no error to assert.
+fn o1_production_cpu_latency_matches_the_kernel_it_runs_on() {
+    let read = || {
+        let mut bytes = [0; 4];
+        fs::File::open("/dev/cpu_dma_latency")
+            .and_then(|mut device| device.read_exact(&mut bytes))
+            .map(|()| i32::from_ne_bytes(bytes))
+            .map_err(|error| error.kind())
+    };
+    let (before, report, after) = (read(), observe("observe", &[]), read());
+    // Another program may change its limit at any moment.
     if before != after {
         return;
     }
     let expected = match before {
-        Some(std::io::ErrorKind::PermissionDenied) => "permission_denied",
-        Some(std::io::ErrorKind::NotFound) => "unsupported",
-        Some(_) => "malformed",
-        None => return,
+        Ok(2_000_000_000) => "unlimited status=observed".to_string(),
+        Ok(limit) => format!("{limit} status=observed"),
+        Err(ErrorKind::PermissionDenied) => "unavailable status=permission_denied".to_string(),
+        Err(ErrorKind::NotFound) => "unavailable status=unsupported".to_string(),
+        Err(_) => "unavailable status=malformed".to_string(),
     };
-    let line = report
-        .lines()
-        .find(|line| line.starts_with("pm_qos.cpu_latency_us="))
-        .expect("production report includes PM QoS");
+    let expected = format!("pm_qos.cpu_latency_us={expected}");
     assert!(
-        line.ends_with(&format!("status={expected}")),
-        "kernel error {before:?}: {line}"
+        report.lines().any(|line| line == expected),
+        "kernel says {before:?}, expected {expected}: {report}"
     );
 }
 
