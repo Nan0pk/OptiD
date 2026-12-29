@@ -865,20 +865,9 @@ fn read_first_line(path: &str) -> Option<String> {
 }
 
 fn battery_percent() -> Option<u64> {
-    let root = crate::utils::get_sysfs_root().join("sys/class/power_supply");
-    let entries = fs::read_dir(root).ok()?;
-    for entry in entries.filter_map(Result::ok) {
-        let path = entry.path();
-        if fs::read_to_string(path.join("type"))
-            .map(|t| t.trim().eq_ignore_ascii_case("Battery"))
-            .unwrap_or(false)
-        {
-            return fs::read_to_string(path.join("capacity"))
-                .ok()
-                .and_then(|c| c.trim().parse().ok());
-        }
-    }
-    None
+    let folders = crate::utils::battery_folders();
+    let capacity = fs::read_to_string(folders.first()?.join("capacity")).ok()?;
+    capacity.trim().parse().ok()
 }
 
 /// Write `meta.txt` in the Dragnet schema the evidence gate checks.

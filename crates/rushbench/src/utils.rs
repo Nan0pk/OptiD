@@ -1,7 +1,7 @@
 use std::env;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub fn get_sysfs_root() -> PathBuf {
     match env::var("RUSHBENCH_SYSFS_ROOT") {
@@ -59,34 +59,42 @@ pub fn get_battery_design_uwh() -> u64 {
     if let Ok(v) = env::var("RUSHBENCH_BATTERY_DESIGN_UWH") {
         return v.parse().unwrap_or(0);
     }
-    let sysfs_root = get_sysfs_root();
-    let power_supply = sysfs_root.join("sys/class/power_supply");
-    if let Ok(entries) = fs::read_dir(power_supply) {
-        for entry in entries.filter_map(Result::ok) {
-            let name = entry.file_name();
-            let name_str = name.to_string_lossy();
-            if name_str.starts_with("BAT") {
-                if let Ok(content) = fs::read_to_string(entry.path().join("energy_full_design")) {
-                    if let Ok(val) = content.trim().parse::<u64>() {
-                        return val;
-                    }
-                }
-                if let Ok(content) = fs::read_to_string(entry.path().join("charge_full_design")) {
-                    if let Ok(charge) = content.trim().parse::<u64>() {
-                        if let Ok(volt_content) =
-                            fs::read_to_string(entry.path().join("voltage_min_design"))
-                        {
-                            if let Ok(volt) = volt_content.trim().parse::<u64>() {
-                                return charge * volt / 1_000_000;
-                            }
-                        }
-                        return charge;
-                    }
-                }
-            }
-        }
-    }
-    0
+    let number = |folder: &Path, file: &str| -> Option<u64> {
+        fs::read_to_string(folder.join(file))
+            .ok()?
+            .trim()
+            .parse()
+            .ok()
+    };
+    battery_folders()
+        .iter()
+        .find_map(|folder| {
+            number(folder, "energy_full_design").or_else(|| {
+                let charge = number(folder, "charge_full_design")?;
+                let volts = number(folder, "voltage_min_design");
+                Some(volts.map_or(charge, |volts| charge * volts / 1_000_000))
+            })
+        })
+        .unwrap_or(0)
+}
+
+/// Whether a small kernel file holds this word.
+pub fn says(folder: &Path, file: &str, word: &str) -> bool {
+    fs::read_to_string(folder.join(file)).is_ok_and(|text| text.trim().eq_ignore_ascii_case(word))
+}
+
+/// The machine's own batteries, in name order. Makers name them differently, so
+/// they are found by type. The battery in a mouse says so through its scope.
+pub fn battery_folders() -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = fs::read_dir(get_sysfs_root().join("sys/class/power_supply"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|folder| says(folder, "type", "Battery") && !says(folder, "scope", "Device"))
+        .collect();
+    found.sort();
+    found
 }
 
 pub fn get_git_sha() -> io::Result<String> {

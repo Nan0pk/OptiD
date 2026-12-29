@@ -329,11 +329,13 @@ mod counter_guard_tests {
         let start = EnergySample {
             time: now,
             joules: start_j,
+            volts: None,
             on_ac,
         };
         let end = EnergySample {
             time: now + Duration::from_secs(secs),
             joules: end_j,
+            volts: None,
             on_ac,
         };
         calculate_window(&battery(), &start, &end).map(|info| info.avg_watts)
@@ -401,11 +403,13 @@ mod tests {
         let s_bat_start = EnergySample {
             time: start_time,
             joules: 100.0,
+            volts: None,
             on_ac: Some(false),
         };
         let s_bat_end_wrap = EnergySample {
             time: end_time,
             joules: 120.0,
+            volts: None,
             on_ac: Some(false),
         };
         let res_bat = calculate_window(&mock_battery, &s_bat_start, &s_bat_end_wrap);
@@ -416,11 +420,13 @@ mod tests {
         let s_rapl_start = EnergySample {
             time: start_time,
             joules: 120.0,
+            volts: None,
             on_ac: Some(false),
         };
         let s_rapl_end_wrap = EnergySample {
             time: end_time,
             joules: 100.0,
+            volts: None,
             on_ac: Some(false),
         };
         let res_rapl = calculate_window(&mock_rapl, &s_rapl_start, &s_rapl_end_wrap);
@@ -431,11 +437,13 @@ mod tests {
         let s_ac_start = EnergySample {
             time: start_time,
             joules: 100.0,
+            volts: None,
             on_ac: Some(true),
         };
         let s_ac_end = EnergySample {
             time: end_time,
             joules: 90.0,
+            volts: None,
             on_ac: Some(false),
         };
         let res_ac = calculate_window(&mock_battery, &s_ac_start, &s_ac_end);
@@ -453,11 +461,13 @@ mod tests {
         let start = EnergySample {
             time: start_time,
             joules: 100.0,
+            volts: None,
             on_ac: Some(false),
         };
         let end = EnergySample {
             time: end_time,
             joules: 150.0,
+            volts: None,
             on_ac: Some(false),
         };
 
@@ -481,11 +491,13 @@ mod tests {
         let start = EnergySample {
             time: Instant::now(),
             joules: 200.0,
+            volts: None,
             on_ac: Some(false),
         };
         let end = EnergySample {
             time: start.time + Duration::from_secs(10),
             joules: 100.0,
+            volts: None,
             on_ac: Some(false),
         };
         let info = calculate_window(&mock_source, &start, &end).expect("Window calculation failed");
@@ -833,31 +845,36 @@ mod tests {
         env::set_var("RUSHBENCH_SYSFS_ROOT", &temp_sysfs);
         env::remove_var("RUSHBENCH_MOCK_ENERGY_SOURCE");
 
+        let charger = temp_sysfs.join("sys/class/power_supply/AC");
+        let charge = |online: &str| fs::write(charger.join("online"), online).unwrap();
+        let is_battery = || matches!(EnergySource::detect(), Ok(EnergySource::Battery(_)));
+        let is_rapl = || matches!(EnergySource::detect(), Ok(EnergySource::Rapl(_)));
+
         // Scenario A: Only battery is present
         fs::create_dir_all(&mock_bat_dir).unwrap();
+        fs::create_dir_all(&charger).unwrap();
+        fs::write(mock_bat_dir.join("type"), "Battery\n").unwrap();
+        fs::write(charger.join("type"), "Mains\n").unwrap();
+        charge("0");
         let bat_file = mock_bat_dir.join("energy_now");
         fs::write(&bat_file, "1000").unwrap();
+        assert!(is_battery());
 
-        let source = EnergySource::detect().expect("Should detect battery");
-        assert!(matches!(source, EnergySource::Battery(_)));
-
-        // Scenario B: Both battery and RAPL are present, and RAPL is readable
+        // Scenario B: RAPL is readable too. It covers only the CPU chip, so it is
+        // used only while the battery is charging and cannot answer.
         fs::create_dir_all(&mock_rapl_dir).unwrap();
         let rapl_file = mock_rapl_dir.join("energy_uj");
         fs::write(&rapl_file, "2000").unwrap();
-
-        let source = EnergySource::detect().expect("Should detect RAPL");
-        assert!(matches!(source, EnergySource::Rapl(_)));
+        assert!(is_battery());
+        charge("1");
+        assert!(is_rapl());
 
         // Scenario C: Both battery and RAPL are present, but RAPL cannot be read.
         // Use a directory at the RAPL path — read_to_string always fails on a directory,
         // even for root (which can bypass 0o000 permission restrictions).
         fs::remove_file(&rapl_file).unwrap();
         fs::create_dir(&rapl_file).unwrap();
-
-        let source =
-            EnergySource::detect().expect("Should fall back to battery when RAPL is unreadable");
-        assert!(matches!(source, EnergySource::Battery(_)));
+        assert!(is_battery());
 
         // Restore RAPL as a readable file for Scenario D
         fs::remove_dir(&rapl_file).unwrap();
@@ -865,9 +882,8 @@ mod tests {
 
         // Scenario D: Only RAPL is present (battery removed)
         fs::remove_file(&bat_file).unwrap();
-        let source = EnergySource::detect();
-        assert!(source.is_ok());
-        assert!(matches!(source.unwrap(), EnergySource::Rapl(_)));
+        charge("0");
+        assert!(is_rapl());
 
         // Scenario E: No energy counter at all
         fs::remove_file(&rapl_file).unwrap();
@@ -878,6 +894,105 @@ mod tests {
         // Clean up
         env::remove_var("RUSHBENCH_SYSFS_ROOT");
         let _ = fs::remove_dir_all(&temp_sysfs);
+    }
+
+    /// A folder of pretend power supplies, removed afterwards.
+    struct Supplies(PathBuf);
+
+    impl Supplies {
+        fn new(name: &str) -> Self {
+            let root = env::temp_dir().join(format!("rushbench_{name}_{}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            env::set_var("RUSHBENCH_SYSFS_ROOT", &root);
+            env::remove_var("RUSHBENCH_MOCK_ENERGY_SOURCE");
+            env::remove_var("RUSHBENCH_MOCK_ON_AC");
+            Self(root)
+        }
+
+        fn add(&self, supply: &str, files: &[(&str, &str)]) {
+            let folder = self.0.join("sys/class/power_supply").join(supply);
+            fs::create_dir_all(&folder).unwrap();
+            for (file, value) in files {
+                fs::write(folder.join(file), value).unwrap();
+            }
+        }
+    }
+
+    impl Drop for Supplies {
+        fn drop(&mut self) {
+            env::remove_var("RUSHBENCH_SYSFS_ROOT");
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn a_battery_is_found_whatever_the_maker_calls_it() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for name in ["BAT0", "macsmc-battery", "qcom-battmgr-bat", "sbs-5-000b"] {
+            let supplies = Supplies::new("names");
+            supplies.add(
+                "a-mouse",
+                &[
+                    ("type", "Battery"),
+                    ("scope", "Device"),
+                    ("energy_now", "1"),
+                ],
+            );
+            assert_eq!(energy::read_on_ac(), None, "a mouse is not the machine");
+            assert!(EnergySource::detect().is_err());
+            supplies.add(
+                name,
+                &[
+                    ("type", "Battery\n"),
+                    ("energy_now", "40000000\n"),
+                    ("energy_full_design", "70000000\n"),
+                ],
+            );
+            let Ok(EnergySource::Battery(path)) = EnergySource::detect() else {
+                panic!("{name} was not found");
+            };
+            assert!(path.ends_with(format!("{name}/energy_now")), "{path:?}");
+            assert_eq!(get_battery_design_uwh(), 70_000_000);
+            assert_eq!(energy::read_on_ac(), Some(false));
+        }
+    }
+
+    #[test]
+    fn of_two_batteries_the_one_in_use_is_measured() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let supplies = Supplies::new("pair");
+        for (name, status) in [("BAT0", "Not charging"), ("BAT1", "Discharging")] {
+            let files = [("type", "Battery"), ("status", status), ("energy_now", "9")];
+            supplies.add(name, &files);
+        }
+        let Ok(EnergySource::Battery(path)) = EnergySource::detect() else {
+            panic!("no battery was found");
+        };
+        assert!(path.ends_with("BAT1/energy_now"), "{path:?}");
+    }
+
+    #[test]
+    fn a_battery_that_counts_charge_gives_real_watts() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        env::remove_var("RUSHBENCH_MOCK_ENERGY_JOULES");
+        let supplies = Supplies::new("charge");
+        let read = |charge: &str, volts: &str| {
+            let files = [
+                ("type", "Battery"),
+                ("charge_now", charge),
+                ("voltage_now", volts),
+            ];
+            supplies.add("BAT0", &files);
+            EnergySource::detect().unwrap().sample().unwrap()
+        };
+        // One amp for a minute, while the voltage falls from 12.0 to 11.9 V.
+        let start = read("3500000", "12000000");
+        let mut end = read("3483333", "11900000");
+        end.time = start.time + Duration::from_secs(60);
+        let source = EnergySource::detect().unwrap();
+        let info = calculate_window(&source, &start, &end).unwrap();
+        assert!((info.avg_watts - 11.95).abs() < 0.02, "{info:?}");
+        assert_eq!(info.counter, "BAT0/charge_now");
     }
 
     #[test]

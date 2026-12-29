@@ -182,11 +182,12 @@ names the schema version when a status carries no class at all.
 
 ### Energy counter, and why it is pinned
 
-`EnergySource::detect()` prefers RAPL when `intel-rapl:0/energy_uj` is readable,
-which on current kernels means root-only. An arm run as a user would fall back
-to the battery charge counter while an arm run as root picked RAPL — two
-different counters, silently incomparable. In the default laptop profile,
-`tools/phase-d-capture.sh` pins
+Unplugged, `EnergySource::detect()` measures the battery, because it covers the
+whole machine. Otherwise it uses RAPL, which covers only the CPU chip and which
+current kernels let only root read. Until December 2026 it preferred RAPL
+whenever it could read it, so an arm run as root and an arm run as a user could
+silently use different counters. In the default laptop profile,
+`tools/phase-d-capture.sh` still pins
 `RUSHBENCH_ENERGY_SOURCE=battery` for both arms, and each transcript records the
 counter path so a verdict can assert the two match.
 
