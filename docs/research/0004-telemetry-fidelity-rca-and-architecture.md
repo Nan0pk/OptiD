@@ -120,6 +120,12 @@ measurement instead of accumulating the rollover.
 overhead, string formatting, and mutex contention while accessing the hardware register
 at its native ~1ms update rate. Handle 32-bit rollover by accumulating wraparound counts.
 
+> **Correction (2026-12-29, per [0027 §8](0027-linux-power-loss-accounting.md)).** With a 15.3 µJ unit, a 32-bit
+> counter wraps after about 17 minutes at 65 W, not 60 seconds. Raw register
+> access is not needed either. perf extends the counter inside the kernel, and in
+> one 2024 study of an idle server, read ten times a second, it added nothing
+> measurable while raw registers added 1.64 W.
+
 **Evidence needed:** Timestamped energy sample trace from `strace -T` on current rushbench
 vs direct MSR `pread()`. Compare: (a) sample-to-sample jitter, (b) minimum inter-sample
 interval, (c) whether identical consecutive values appear.

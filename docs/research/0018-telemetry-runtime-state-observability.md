@@ -275,6 +275,12 @@ any wakeup. The observer effect documented in 0004 was specific to PSI polling t
 `select()` with a 100ms timeout (generating periodic wakeups). Sysfs attribute reads have
 no such side effect.
 
+> **Correction (2026-12-29, per [0027 §8](0027-linux-power-loss-accounting.md)).** That holds for CPU idle counters,
+> not for every sysfs file. PCI config and link-speed files wake a card that is in
+> D3cold, Intel graphics idle counters wake the GPU, and SSD temperature sends the
+> drive a command. The `wakes` field in
+> [0027-linux-power-sensors.toml](0027-linux-power-sensors.toml) marks each one.
+
 **turbostat vs sysfs** **[PROVEN]**
 
 `turbostat` reads MSRs for higher accuracy (MSRs update at retirement, giving cycle-accurate
@@ -303,6 +309,13 @@ the runtime PM subsystem from entering states with higher exit latency.
 - `cpu_latency_constraints` — text listing of all active `PM_QOS_CPU_LATENCY` requests:
   `pid, name, value` per registered requestor
 - `cpu_dma_latency` (legacy name, same class)
+
+> **Correction (2026-12-29, per [0027 §8](0027-linux-power-loss-accounting.md)).** Neither file exists on a current
+> kernel. The `pm_qos` debug folder was present in 4.0–5.6, where the CPU file was
+> `cpu_dma_latency`, and is gone from 5.7 on. No kernel checked had
+> `cpu_latency_constraints`.
+> Use `/dev/cpu_dma_latency` below for the effective value. To name the program
+> behind it, list who has that device open or trace `power:pm_qos_add_request`.
 
 `/dev/cpu_dma_latency` — open file descriptor interface for holding a PM QoS constraint.
 optid's focus-bridge (research 0005) holds this fd for latency-critical workloads. optid
