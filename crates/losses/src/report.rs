@@ -6,11 +6,14 @@ use std::fmt::Write as _;
 use crate::memory::Comparison;
 use crate::parts::{Part, Verdict};
 use crate::sample::{Answer, Form, Machine};
-use crate::total::{NoTotal, Power};
+use crate::total::{NoTotal, Power, OWN_FIGURE};
 
 pub const SCHEMA_VERSION: u32 = 1;
 /// Above this, the machine was working rather than idling.
 const BUSY: f64 = 20.0;
+/// Seconds that let most battery gauges move often enough, and still end before a
+/// desktop blanks its screen after five minutes.
+const LONG: f64 = 240.0;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Report {
@@ -110,16 +113,26 @@ impl Report {
                     "  {:<28}{:.1}{error} W, from {}",
                     total.what, total.watts, total.source
                 );
+                if total.source == OWN_FIGURE && self.seconds < LONG {
+                    out.push_str("    - for a counted figure, add --seconds 240\n");
+                }
             }
             (None, Some(NoTotal::PluggedIn)) => {
                 out.push_str("  Whole machine: unknown while plugged in. Unplug and run again.\n")
             }
             (None, Some(NoTotal::BatteryDidNotMove)) => out.push_str(
-                "  Whole machine: the battery gauge did not move enough. Try --seconds 300.\n",
+                "  Whole machine: the battery gauge did not move enough. Try --seconds 240.\n",
             ),
             (None, _) => {
                 out.push_str("  Whole machine: no sensor here. A wall meter can measure it.\n");
             }
+        }
+        if self.sensors.get("rapl-package") == Some(&Answer::NeedsRoot) {
+            let _ = writeln!(
+                out,
+                "  {:<28}needs root. Run this with sudo to split the total",
+                "CPU chip"
+            );
         }
         for part in &self.power.parts {
             let _ = writeln!(
@@ -131,7 +144,8 @@ impl Report {
         if let Some(watts) = self.power.unexplained_watts {
             let _ = writeln!(
                 out,
-                "  {:<28}{watts:.1} W: screen, RAM, SSD, Wi-Fi, fans and conversion losses",
+                "  {:<28}{watts:.1} W: screen, RAM, SSD, Wi-Fi, fans, conversion losses \
+                 and anything Linux cannot see",
                 "Not measured separately"
             );
         }
@@ -164,7 +178,10 @@ impl Report {
             .iter()
             .any(|part| part.verdict == Verdict::Losing);
         if !losing && !self.parts.is_empty() {
-            out.push_str("\nFound nothing that should have been asleep.\n");
+            out.push_str(
+                "\nFound no part that should have been asleep. \
+                 That alone does not mean the power use is normal.\n",
+            );
         }
         let hidden = self
             .parts
@@ -191,7 +208,7 @@ impl Report {
         if !locked.is_empty() {
             let _ = writeln!(
                 out,
-                "\nNeeds administrator rights, so not read: {}",
+                "\nNot read, because only root may: {}",
                 locked.join(", ")
             );
         }

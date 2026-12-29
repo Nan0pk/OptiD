@@ -2,6 +2,7 @@ Emulated Test PC, Linux 6.8.0-163-generic, watched for 20 seconds, CPU 0% busy
 
 POWER
   Whole machine               9.0 W, from the battery's own power figure, which may be smoothed
+    - for a counted figure, add --seconds 240
 
 WORTH CHECKING
   AMD graphics card (0000:03:00.0): awake the whole time. Linux does not list its outputs, so a screen could be using it
@@ -27,5 +28,5 @@ THIS MACHINE DOES NOT SAY
   CPU cores: this machine does not report core sleep
   Whole CPU chip: Linux does not report its deep sleep here
 
-Found nothing that should have been asleep.
-Not offered by this machine: cpuidle, hw-sleep, lpit-residency, nvme-sleep-limit, rapl-package
+Found no part that should have been asleep. That alone does not mean the power use is normal.
+Not offered by this machine: acpi-power-switch, amd-idle-mask, amd-s0i3, cpuidle, hw-sleep, intel-latency-requests, intel-package-blockers, intel-package-states, intel-sleep-blockers, lpit-residency, nvme-sleep-limit, panel-self-refresh, rapl-package

@@ -1,7 +1,8 @@
-linux,dummy-virt, Linux 7.0.0-56-generic, watched for 20 seconds, CPU 1% busy
+linux,dummy-virt, Linux 7.0.0-56-generic, watched for 20 seconds, CPU 0% busy
 
 POWER
   Whole machine               9.0 W, from the battery's own power figure, which may be smoothed
+    - for a counted figure, add --seconds 240
 
 SHOULD BE ASLEEP
   Intel Ethernet (0000:02:00.0): awake the whole time. No cable is connected
@@ -15,4 +16,4 @@ ASLEEP OR ALLOWED TO SLEEP
 THIS MACHINE DOES NOT SAY
   CPU cores: this machine does not report core sleep
   Whole CPU chip: Linux does not report its deep sleep here
-Not offered by this machine: cpuidle, hw-sleep, lpit-residency, nvme-sleep-limit, rapl-package, sata-link-sleep
+Not offered by this machine: acpi-power-switch, amd-idle-mask, amd-s0i3, cpuidle, hw-sleep, intel-latency-requests, intel-package-blockers, intel-package-states, intel-sleep-blockers, lpit-residency, nvme-sleep-limit, panel-self-refresh, rapl-package, sata-link-sleep

@@ -1,9 +1,10 @@
 //! What one machine reported at one moment, in plain types.
 //!
-//! Nothing here opens a file that can wake sleeping hardware. PCI `config` and
-//! `current_link_*` files, SSD temperature, GPU idle counters and debug files
-//! are left alone. A graphics card's own power reading is taken once, at the
-//! end, and only if the card is already awake.
+//! Nothing here opens a file that can wake sleeping hardware while the check
+//! runs. PCI `config` and `current_link_*` files, SSD temperature and GPU idle
+//! counters are left alone. A graphics card's own power reading is taken once, at
+//! the end, and only if the card is already awake. Root-only debug files that
+//! name what blocks sleep come last of all.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -199,8 +200,15 @@ pub struct Sample {
     pub idle: CpuIdle,
     pub chip_deep_us: Option<u64>,
     pub platform_deep_us: Option<u64>,
+    /// Microseconds the whole chip spent in each of its sleep levels, lightest
+    /// first. Intel only, and only for root.
+    pub chip_levels: Vec<(String, u64)>,
     pub latency: LatencyLimit,
     pub pci: Vec<PciDevice>,
+    /// The laptop's own setting hides its separate graphics card from Linux.
+    pub graphics_hidden: bool,
+    /// Turns a minute of each fan in the case.
+    pub fans: Vec<u64>,
     pub usb: Vec<UsbDevice>,
     pub screens: Vec<Screen>,
     /// Graphics devices whose outputs the kernel lists at all.
@@ -258,6 +266,16 @@ impl Reader<'_> {
     fn number(&mut self, sensor: &'static str, path: &str) -> Option<u64> {
         self.read(sensor, path).text()?.parse().ok()
     }
+
+    /// The debug folder is closed to everyone but root. A refusal there does not
+    /// even say that the file exists, so it is not reported as locked.
+    fn debug_text(&mut self, sensor: &'static str, file: &str) -> Option<String> {
+        let reading = self.tree.read(&format!("/sys/kernel/debug/{file}"));
+        if reading != Reading::Denied {
+            self.note(sensor, &reading);
+        }
+        reading.text().map(str::to_owned)
+    }
 }
 
 impl Sample {
@@ -281,8 +299,11 @@ impl Sample {
             idle: cpu_idle(&mut reader),
             chip_deep_us,
             platform_deep_us,
+            chip_levels: chip_levels(&mut reader),
             latency: latency_limit(&mut reader),
             pci: pci_devices(&mut reader),
+            graphics_hidden: false,
+            fans: Vec::new(),
             usb: usb_devices(&mut reader),
             screens,
             outputs_known,
@@ -302,6 +323,9 @@ impl Sample {
         };
         if when == When::End {
             sample.sensors = power_sensors(&mut reader, &sample.pci);
+            sample.graphics_hidden = graphics_hidden(tree);
+            sample.fans = fans(tree);
+            record_blockers(&mut reader);
         }
         sample.answers = reader.answers;
         sample
@@ -558,6 +582,29 @@ fn power_sensors(reader: &mut Reader, pci: &[PciDevice]) -> Vec<PowerSensor> {
     found
 }
 
+/// Fans on a graphics card are left out, because asking could wake the card.
+fn fans(tree: &Tree) -> Vec<u64> {
+    const ROOT: &str = "/sys/class/hwmon";
+    let mut found = Vec::new();
+    for entry in tree.list(ROOT) {
+        let folder = format!("{ROOT}/{entry}");
+        let device = tree.link(&format!("{folder}/device")).unwrap_or_default();
+        if last_part(&device).is_some_and(is_pci_address) {
+            continue;
+        }
+        found.extend(
+            tree.list(&folder)
+                .iter()
+                .filter(|file| {
+                    file.strip_suffix("_input")
+                        .is_some_and(|channel| is_numbered(channel, "fan"))
+                })
+                .filter_map(|file| tree.number(&format!("{folder}/{file}"))),
+        );
+    }
+    found
+}
+
 // ---------------------------------------------------------------- the CPU
 
 fn cpu_times(tree: &Tree) -> Option<CpuTimes> {
@@ -631,6 +678,52 @@ fn chip_sleep(reader: &mut Reader) -> (Option<u64>, Option<u64>) {
     let mut counter =
         |name: &str| reader.number("lpit-residency", &format!("{folder}/low_power_idle_{name}"));
     (counter("cpu_residency_us"), counter("system_residency_us"))
+}
+
+fn chip_levels(reader: &mut Reader) -> Vec<(String, u64)> {
+    // "Package C10 : 123456"
+    reader
+        .debug_text("intel-package-states", "pmc_core/package_cstate_show")
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| {
+            let (level, time) = line.split_once(':')?;
+            let level = level.trim().strip_prefix("Package ")?;
+            Some((level.to_owned(), time.trim().parse().ok()?))
+        })
+        .collect()
+}
+
+/// What the hardware itself knows about who keeps it awake. No rule reads these
+/// yet. They go into the recording, so that the answer can be worked out from it
+/// until enough machines have been compared (step 4 of the power-loss plan).
+fn record_blockers(reader: &mut Reader) {
+    for (sensor, file) in [
+        ("intel-latency-requests", "pmc_core/ltr_show"),
+        (
+            "intel-package-blockers",
+            "pmc_core/pkgc_blocker_residency_show",
+        ),
+        ("intel-package-blockers", "pmc_core/pkgc_ltr_blocker_show"),
+        ("intel-sleep-blockers", "pmc_core/s0ix_blocker"),
+        ("amd-idle-mask", "amd_pmc/amd_pmc_idlemask"),
+        ("amd-s0i3", "amd_pmc/s0ix_stats"),
+        ("genpd-idle", "pm_genpd/pm_genpd_summary"),
+        // These two wake the graphics, so they are the very last.
+        ("panel-self-refresh", "dri/0/i915_edp_psr_status"),
+        ("panel-self-refresh", "dri/0/i915_dmc_info"),
+    ] {
+        reader.debug_text(sensor, file);
+    }
+    const SWITCHES: &str = "/sys/bus/acpi/devices";
+    reader.note("acpi-power-switch", &Reading::Missing);
+    for switch in reader.tree.list(SWITCHES) {
+        if switch.starts_with("LNXPOWER:") {
+            let folder = format!("{SWITCHES}/{switch}");
+            reader.read("acpi-power-switch", &format!("{folder}/resource_in_use"));
+            reader.tree.read(&format!("{folder}/path"));
+        }
+    }
 }
 
 fn latency_limit(reader: &mut Reader) -> LatencyLimit {
@@ -806,6 +899,22 @@ fn pci_devices(reader: &mut Reader) -> Vec<PciDevice> {
 
 const NVIDIA: u32 = 0x10de;
 const AMD: u32 = 0x1002;
+
+fn graphics_hidden(tree: &Tree) -> bool {
+    // HP: 3 is "built-in graphics only". ASUS: 1 is "disabled", and its first
+    // file replaces the second, which newer kernels complain about.
+    [
+        ("/sys/devices/platform/hp-wmi/gpu_mux_mode", "3"),
+        (
+            "/sys/class/firmware-attributes/asus-armoury/attributes/dgpu_disable/current_value",
+            "1",
+        ),
+        ("/sys/devices/platform/asus-nb-wmi/dgpu_disable", "1"),
+    ]
+    .into_iter()
+    .find_map(|(path, hidden)| Some(tree.text(path)? == hidden))
+    .unwrap_or(false)
+}
 
 fn net_ports(tree: &Tree, device: &str) -> Vec<NetPort> {
     let folder = format!("{device}/net");
