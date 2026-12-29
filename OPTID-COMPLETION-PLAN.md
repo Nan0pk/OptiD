@@ -416,6 +416,8 @@ Every production-reachable package must emit or preserve enough typed F3 data fo
 
 **Desired end state.** Relevant pressure, context, power, config, and hotplug transitions trigger prompt reevaluation without a permanent two-second scan.
 
+**Amendment, 2026-12-29.** Finish this before any claim that OptiD saves power at idle ([power-loss plan](docs/plans/power-loss-plan.md), step 8).
+
 **Tests/pass.** Fake-event tests cover trigger arm/rearm, burst coalescing, starvation, descriptor failure, fallback timer, SIGHUP atomicity, invalid reload retention, and clean shutdown. Pass means no busy loop and bounded reevaluation.
 
 **Feature flag.** `[control] reactor = "poll-v1|event-v1"`; start `event-v1` in shadow, promote after parity tests.
@@ -506,6 +508,8 @@ Every production-reachable package must emit or preserve enough typed F3 data fo
 
 **Desired end state.** Eligible verified devices enter autosuspend only when their contract and live-use constraints permit, and restore promptly on demand or context change.
 
+**Amendment, 2026-12-29.** Take devices in order of whether they keep the whole chip awake, not of their own watts. Change a device only when the loss check lists it, and restore the old setting if it still does not sleep ([power-loss plan](docs/plans/power-loss-plan.md), step 7).
+
 **Tests/pass.** Mock matrix covers every device class, active-use guard, unknown latency, unverified allowlist, hotplug, drift, write failure, seal/transaction denial, rollback, and stabilization. Hardware is required only to promote a HWID from observe to actuate.
 
 **Feature flag.** `[domains.runtime_pm] mode`, default `observe`; `actuate` only with all SPEC gates.
@@ -559,6 +563,8 @@ Every production-reachable package must emit or preserve enough typed F3 data fo
 **What to do.** Discover display-class PCI devices and driver bindings; observe runtime status, power/control, active clients, render nodes, display attachment, and D3hot/D3cold state. Reuse the runtime-PM domain to request autosuspend only when no display or render client is active. Expose MUX state/recommendation but implement no vendor write.
 
 **Desired end state.** optid can explain dGPU power state and safely request generic runtime suspension on individually verified systems; MUX remains user/firmware controlled.
+
+**Amendment, 2026-12-29.** The first read-only half is the loss check in I1. It reports a card that stays on with no screen lit on it, names the programs that hold it open, and tells D3hot from D3cold. Writes still wait for D1 ([power-loss plan](docs/plans/power-loss-plan.md), step 7).
 
 **Tests/pass.** Fixtures cover hybrid graphics, eGPU hotplug, display attached, render client active, driver unbound, D3hot vs D3cold, unsupported vendor files, restore, and path reuse.
 
@@ -732,6 +738,8 @@ manifest.json
 The bundle is root-only by default, never uploads automatically, and supports local inspection before sharing. Redact usernames, home paths, command lines, environment variables, tokens, secrets, serial numbers, and unrelated journal content. Select journal records only by optid unit, boot ID, bounded time range, and correlation ID. Prefer typed observations over arbitrary raw procfs/sysfs dumps, and record every omission or redaction in the manifest.
 
 Add `--all-domains-off`, `--all-domains-observe`, and dry-run policy overlays that cannot enable mutation.
+
+**Amendment, 2026-12-29: loss report.** The diagnostics above explain what optid did. They also have to show what the machine is losing. Build a read-only check that names parts that should be asleep and are not, what holds them, and what stopped sleeping since the last good state. It starts as a standalone program in `crates/losses` and later feeds `optctl status`. The order and pass rules are in the [power-loss plan](docs/plans/power-loss-plan.md). It adds to the diagnostic chain and replaces none of it.
 
 **Desired end state.** One diagnostic invocation explains why every domain is healthy, inactive, unsupported, observing, denied, failed, drifted, recovering, or restored. A physical-system failure can be assigned to a domain, target, pipeline stage, reason code, and correlation ID without log archaeology, while unrelated healthy domains remain visible.
 
