@@ -40,7 +40,7 @@ current completion plan, current-work selector, and package ledger remain author
 - [0015 — zram and MGLRU](0015-zram-mglru-tuning-per-ram-tier.md) — *deferred to zram-generator; D5 planned*
 - [0016 — mkosi snapshot pinning](0016-mkosi-ala-snapshot-pinning.md) — *corrected (0021 §5); release-engineering scope, outside OptiD*
 - [0017 — UKI signing and Secure Boot](0017-uki-signing-secure-boot-enrollment.md) — *corrected (0021 §5); release-engineering scope, outside OptiD*
-- [0018 — Runtime-state telemetry](0018-telemetry-runtime-state-observability.md) — *corrections implemented (O1 completed)*
+- [0018 — Runtime-state telemetry](0018-telemetry-runtime-state-observability.md) — *corrections implemented; O1 reopened for its CPU latency reading*
 - [0019 — GPU scaling and ambient light](0019-gpu-upscaling-resolution-scaling-als.md) — *superseded by 0023; camera ALS rejected*
 - [0020 — Third-pass technical-debt audit](0020-third-pass-tech-debt-audit.md) — *audit-of-audits; outcomes recorded 2026-12-15*
 - [0021 — Integrated optid research disposition](0021-integrated-optid-research-disposition.md) — *governing disposition map*

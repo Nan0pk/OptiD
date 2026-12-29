@@ -6,7 +6,8 @@
 //! fabricated value.
 
 use std::collections::BTreeSet;
-use std::io;
+use std::fs::File;
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -14,7 +15,27 @@ use serde::Deserialize;
 // O1 consumes the frozen F2 read seam through the `optid` library target.
 // Reaching for the module directly would pull the write and fault paths
 // into this read-only reporter, which owns neither.
-use optid::{Clock, KernelRead};
+use optid::{Clock, KernelRead, RealKernel};
+
+/// Every program that limits how long a CPU may take to wake up holds this
+/// device open. Reading it gives the strictest limit of them all.
+const CPU_LATENCY: &str = "/dev/cpu_dma_latency";
+/// What the device answers when nobody sets a limit.
+const NO_CPU_LATENCY_LIMIT: i32 = 2_000_000_000;
+
+/// The CPU wake-up limit does not fit the text-only [`KernelRead`] seam: the
+/// device answers with four raw bytes, which are rarely valid text.
+pub(crate) trait LatencyRead: KernelRead {
+    fn read_cpu_latency_us(&self) -> io::Result<i32>;
+}
+
+impl LatencyRead for RealKernel {
+    fn read_cpu_latency_us(&self) -> io::Result<i32> {
+        let mut bytes = [0; 4];
+        File::open(CPU_LATENCY)?.read_exact(&mut bytes)?;
+        Ok(i32::from_ne_bytes(bytes))
+    }
+}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -187,8 +208,8 @@ pub(crate) struct CpuIdleObservation {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct PmQosObservation {
     pub(crate) status: ObservationStatus,
-    pub(crate) effective_cpu_latency_us: Option<i64>,
-    pub(crate) requestor_count: usize,
+    /// `None` with status `observed` means that nobody sets a limit.
+    pub(crate) effective_cpu_latency_us: Option<i32>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -227,7 +248,7 @@ pub(crate) struct RuntimeObservabilitySnapshot {
 
 impl RuntimeObservabilitySnapshot {
     pub(crate) fn collect(
-        read: &dyn KernelRead,
+        read: &impl LatencyRead,
         clock: &dyn Clock,
         mode: RuntimeObservabilityMode,
         previous: Option<&Self>,
@@ -240,7 +261,7 @@ impl RuntimeObservabilitySnapshot {
                 collected_at,
                 pm_qos: PmQosObservation {
                     status: ObservationStatus::Disabled,
-                    ..PmQosObservation::default()
+                    effective_cpu_latency_us: None,
                 },
                 ..Self::default()
             };
@@ -300,12 +321,12 @@ impl RuntimeObservabilitySnapshot {
             self.backlights_status.as_str(),
         ));
         out.push_str(&format!(
-            "pm_qos.cpu_latency_us={} requestors={} status={}\n",
-            self.pm_qos
-                .effective_cpu_latency_us
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "unavailable".to_string()),
-            self.pm_qos.requestor_count,
+            "pm_qos.cpu_latency_us={} status={}\n",
+            match (self.pm_qos.effective_cpu_latency_us, self.pm_qos.status) {
+                (Some(limit), _) => limit.to_string(),
+                (None, ObservationStatus::Observed) => "unlimited".to_string(),
+                (None, _) => "unavailable".to_string(),
+            },
             self.pm_qos.status.as_str(),
         ));
         for source in &self.wakeup_sources {
@@ -810,37 +831,17 @@ fn stale_cpu_idle(previous: Option<&RuntimeObservabilitySnapshot>) -> Vec<CpuIdl
         .unwrap_or_default()
 }
 
-fn collect_pm_qos(read: &dyn KernelRead, counter: &mut ReadCounter) -> PmQosObservation {
-    let path = Path::new("/sys/kernel/debug/pm_qos/cpu_latency_constraints");
-    // Open directly: exists() folds permission errors on debugfs ancestors
-    // into false and would misreport an inaccessible interface as absent.
-    let text = match counter.read_to_string(read, path) {
-        Ok(text) => text,
-        Err(error) => {
-            return PmQosObservation {
-                status: error_status(&error),
-                ..PmQosObservation::default()
-            };
-        }
-    };
-    let mut values = Vec::new();
-    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
-        let Some(value) = line
-            .split_whitespace()
-            .rev()
-            .find_map(|token| token.trim_end_matches(',').parse::<i64>().ok())
-        else {
-            return PmQosObservation {
-                status: ObservationStatus::Malformed,
-                ..PmQosObservation::default()
-            };
-        };
-        values.push(value);
-    }
-    PmQosObservation {
-        status: ObservationStatus::Observed,
-        effective_cpu_latency_us: values.iter().copied().min(),
-        requestor_count: values.len(),
+fn collect_pm_qos(read: &impl LatencyRead, counter: &mut ReadCounter) -> PmQosObservation {
+    counter.attempts = counter.attempts.saturating_add(1);
+    match read.read_cpu_latency_us() {
+        Ok(limit) => PmQosObservation {
+            status: ObservationStatus::Observed,
+            effective_cpu_latency_us: (limit < NO_CPU_LATENCY_LIMIT).then_some(limit),
+        },
+        Err(error) => PmQosObservation {
+            status: error_status(&error),
+            effective_cpu_latency_us: None,
+        },
     }
 }
 
@@ -1135,6 +1136,15 @@ mod tests {
         }
     }
 
+    impl LatencyRead for ObserverKernel {
+        fn read_cpu_latency_us(&self) -> io::Result<i32> {
+            self.read_to_string(Path::new(CPU_LATENCY))?
+                .trim()
+                .parse()
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+        }
+    }
+
     impl Clock for ObserverKernel {
         fn now_unix(&self) -> u64 {
             self.now.get()
@@ -1276,11 +1286,7 @@ mod tests {
             "20\n",
         );
 
-        add_file(
-            &kernel,
-            "/sys/kernel/debug/pm_qos/cpu_latency_constraints",
-            "101 audio 100\n202 game 50\n",
-        );
+        add_file(&kernel, CPU_LATENCY, "50\n");
 
         add_dir(
             &kernel,
@@ -1339,24 +1345,37 @@ mod tests {
     }
 
     #[test]
-    fn o1_pm_qos_inaccessible_ancestor_is_permission_denied() {
-        let kernel = ObserverKernel::new();
-        // Like Path::exists() behind an inaccessible debugfs ancestor, this
-        // absent fixture path returns false from exists but EACCES on open.
-        kernel.fail_next_read(
-            PathBuf::from("/sys/kernel/debug/pm_qos/cpu_latency_constraints"),
-            io::ErrorKind::PermissionDenied,
-        );
-        let snapshot = RuntimeObservabilitySnapshot::collect(
-            &kernel,
-            &kernel,
-            RuntimeObservabilityMode::Observe,
-            None,
-        );
-        assert_eq!(snapshot.pm_qos.status, ObservationStatus::PermissionDenied);
-        assert!(snapshot
+    fn o1_cpu_latency_states_stay_apart() {
+        let line = |kernel: &ObserverKernel| {
+            RuntimeObservabilitySnapshot::collect(
+                kernel,
+                kernel,
+                RuntimeObservabilityMode::Observe,
+                None,
+            )
             .render_summary()
-            .contains("pm_qos.cpu_latency_us=unavailable requestors=0 status=permission_denied"));
+            .lines()
+            .find(|line| line.starts_with("pm_qos."))
+            .map(str::to_string)
+            .unwrap()
+        };
+        let kernel = ObserverKernel::new();
+        let absent = line(&kernel);
+        kernel.fail_next_read(CPU_LATENCY.into(), io::ErrorKind::PermissionDenied);
+        let denied = line(&kernel);
+        add_file(&kernel, CPU_LATENCY, "2000000000");
+        let unlimited = line(&kernel);
+        add_file(&kernel, CPU_LATENCY, "50");
+        let limited = line(&kernel);
+        assert_eq!(
+            [absent, denied, unlimited, limited],
+            [
+                "pm_qos.cpu_latency_us=unavailable status=unsupported",
+                "pm_qos.cpu_latency_us=unavailable status=permission_denied",
+                "pm_qos.cpu_latency_us=unlimited status=observed",
+                "pm_qos.cpu_latency_us=50 status=observed",
+            ]
+        );
     }
 
     #[test]
@@ -1830,10 +1849,8 @@ mod tests {
         assert_eq!(snapshot.backlights.len(), 1);
         assert_eq!(snapshot.status, ObservationStatus::Observed);
 
-        // `/sys/kernel/debug` is root-only, so an unprivileged reporter
-        // genuinely cannot see the PM QoS constraint list. That is a correct
-        // `unsupported`, and the capture preserves it rather than inventing a
-        // readable file.
+        // This capture predates reading /dev/cpu_dma_latency, so it has no
+        // answer for it, and the reporter must not invent one.
         assert_eq!(snapshot.pm_qos.status, ObservationStatus::Unsupported);
         assert_eq!(snapshot.pm_qos.effective_cpu_latency_us, None);
     }
@@ -1842,8 +1859,8 @@ mod tests {
     fn o1_synthetic_fixture_uses_only_file_names_the_real_kernel_exports() {
         // Names the reporter reads that an unprivileged capture on this host
         // cannot contain: no device here publishes a per-device PM QoS
-        // constraint, and /sys/kernel/debug is root-only. Both are real kernel
-        // ABI and both carry their unit in the file name.
+        // constraint, and /dev/cpu_dma_latency is normally root-only. The
+        // production test checks the device against the kernel it runs on.
         //
         // This allowlist is the one hole in the fence, so it is fenced too: it
         // is pinned to exactly these two entries, and each is asserted absent
@@ -1851,8 +1868,7 @@ mod tests {
         // its own exemption and this test fails until the entry is dropped —
         // so the way to get a new name past the fence is to capture it, which
         // is the whole point.
-        const UNREACHABLE_BY_CAPTURE: [&str; 2] =
-            ["pm_qos_resume_latency_us", "cpu_latency_constraints"];
+        const UNREACHABLE_BY_CAPTURE: [&str; 2] = ["pm_qos_resume_latency_us", "cpu_dma_latency"];
 
         // Compared as (parent directory, file name) pairs rather than bare
         // file names. A bare-name check would accept a real name under the
