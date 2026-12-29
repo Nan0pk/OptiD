@@ -95,16 +95,19 @@ what you can and leave the machine alone until it finishes.
 
 | Heading | What it means |
 | --- | --- |
-| POWER | Watts for the whole machine, where a sensor exists. Unplug a laptop first. If the battery moves too slowly to time, add `--seconds 300`. |
+| POWER | Watts for the whole machine, where a sensor exists. Unplug a laptop first. If the battery moves too slowly to time, add `--seconds 240`. "Not measured separately" is what no sensor covers. |
 | SHOULD BE ASLEEP | Nothing shows this part in use, or a setting stops it sleeping between uses. Start here. |
 | WORTH CHECKING | It was awake, but something may need it or Linux does not say enough. |
 | USED TO SLEEP, AND STOPPED | It slept when you saved a good state, and does not now. |
 
 `--all` adds the parts that were in use, asleep or not reported. `--json` prints
-the same answer for programs. Some readings need root, such as the CPU chip's
-watts on most Intel and AMD machines. The report names the ones it could not
-read. To include them, run the program itself with `sudo`: `bin/optid-losses` in
-a bundle, `target/release/optid-losses` in a checkout. It still changes nothing.
+the same answer for programs.
+
+**If the power is high and no part is blamed,** run the program itself with
+`sudo`: `bin/optid-losses` in a bundle, `target/release/optid-losses` in a
+checkout. On most Intel and AMD machines that adds the CPU chip's watts, so you
+can tell whether the power goes into the chip or somewhere else. On Intel it also
+shows how deeply the chip slept. It still changes nothing.
 
 **Catch a bad update.** Run `./optid-run losses --remember` once the machine
 behaves well. After an update, run `./optid-run losses` again. It names each part
@@ -142,7 +145,8 @@ To judge a machine without sitting at it, record there and replay anywhere:
 ```
 
 The recording is plain text. It holds the computer's model and firmware version,
-the kernel version, its devices and drivers, and their counters. It leaves out
+the kernel version, its devices and drivers, and their counters. Made with `sudo`,
+it also holds the chip's own tables of what blocks its sleep. It leaves out
 network hardware addresses, serial numbers, user names and program names. Read it
 before you share it. A recording with a known answer can become
 [a permanent test](../crates/losses/tests/recordings/README.md).

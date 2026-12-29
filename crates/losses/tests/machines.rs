@@ -194,6 +194,89 @@ fn a_link_is_listed_once_and_only_while_its_device_is_awake() {
 }
 
 #[test]
+fn a_graphics_card_hidden_by_the_laptops_own_setting_is_mentioned() {
+    let hp = "/sys/devices/platform/hp-wmi/gpu_mux_mode";
+    let asus = "/sys/class/firmware-attributes/asus-armoury/attributes/dgpu_disable/current_value";
+    let old_asus = "/sys/devices/platform/asus-nb-wmi/dgpu_disable";
+    let mentioned =
+        |machine: &Machine| with(&machine.report(), Verdict::Check).contains(&"graphics:hidden");
+    for (file, hidden, shown) in [(hp, "3", "0"), (asus, "1", "0"), (old_asus, "1", "0")] {
+        let mut laptop = Machine::new("7.3.11");
+        laptop.pci("0000:00:02.0", None, "0x030000", "0x8086", "i915");
+        assert!(!mentioned(&laptop));
+        assert!(!mentioned(laptop.file(file, shown)));
+        assert!(mentioned(laptop.file(file, hidden)));
+        // A card that Linux can see is judged by itself.
+        laptop.pci(CARD, Some(PORT), "0x030000", "0x10de", "nvidia");
+        assert!(!mentioned(&laptop));
+    }
+}
+
+#[test]
+fn fans_are_reported_but_a_graphics_card_is_not_asked() {
+    let mut laptop = healthy_laptop("7.3.11");
+    let case = "/sys/class/hwmon/hwmon4";
+    laptop
+        .file(&format!("{case}/name"), "hp")
+        .file(&format!("{case}/fan1_input"), "0")
+        .file(&format!("{case}/fan2_input"), "0")
+        .link(
+            "/sys/class/hwmon/hwmon7/device",
+            &format!("../../../{CARD}"),
+        )
+        .file("/sys/class/hwmon/hwmon7/fan1_input", "4100");
+    assert_eq!(part(&laptop.report(), "fans").state, "stopped");
+    laptop.file(&format!("{case}/fan2_input"), "2700");
+    assert!(part(&laptop.report(), "fans").state.ends_with("2700 RPM"));
+}
+
+#[test]
+fn root_gets_the_sleep_levels_the_chip_did_reach() {
+    let levels = |c2: u64, c8: u64, c10: u64| {
+        format!("Package C2 : {c2}\nPackage C3 : 0\nPackage C8 : {c8}\nPackage C10 : {c10}")
+    };
+    let file = "/sys/kernel/debug/pmc_core/package_cstate_show";
+    let mut laptop = healthy_laptop("7.3.11");
+    // Over 60 seconds: 25 s in C2, 14 s in C8 and none in C10.
+    laptop.chip_deep(0.0).counter(
+        file,
+        &levels(1_000, 5_000, 70_000),
+        &levels(25_001_000, 14_005_000, 70_000),
+    );
+    let chip = part(&laptop.report(), "cpu:chip").clone();
+    assert_eq!(chip.verdict, Verdict::Check);
+    assert!(
+        chip.held_by[0].contains("C2 42%, C8 23% "),
+        "{:?}",
+        chip.held_by
+    );
+    // A machine without the public counter is judged by its deepest level.
+    let mut desktop = Machine::new("7.3.11");
+    desktop.counter(file, &levels(0, 0, 0), &levels(0, 0, 45_000_000));
+    let report = desktop.report();
+    assert_eq!(part(&report, "cpu:chip").asleep_percent, Some(75.0));
+}
+
+#[test]
+fn power_that_is_not_split_is_never_shown_as_a_clean_result() {
+    let mut laptop = healthy_laptop("7.3.11");
+    laptop
+        .file("/sys/class/powercap/intel-rapl:0/name", "package-0")
+        .reading(
+            "/sys/class/powercap/intel-rapl:0/energy_uj",
+            &Reading::Denied,
+        )
+        .reading("/sys/kernel/debug/pmc_core/ltr_show", &Reading::Denied);
+    let report = laptop.report();
+    let text = report.to_text(false);
+    assert!(text.contains("CPU chip"), "{text}");
+    assert!(text.contains("Run this with sudo to split the total"));
+    assert!(text.contains("does not mean the power use is normal"));
+    // The debug folder is closed whatever is in it, so nothing is claimed.
+    assert!(!report.sensors.contains_key("intel-latency-requests"));
+}
+
+#[test]
 fn it_says_when_other_programs_could_not_be_checked() {
     let recording = wasteful_laptop("7.3.1").recording();
     let programs = optid_losses::Programs::default();
@@ -625,7 +708,8 @@ fn a_locked_down_machine_says_so_and_never_shows_zero() {
         assert_eq!(report.sensors[sensor], Answer::NeedsRoot, "{sensor}");
     }
     let text = report.to_text(false);
-    assert!(text.contains("Needs administrator rights"), "{text}");
+    assert!(text.contains("only root may: "), "{text}");
+    assert!(text.contains("Run this with sudo"), "{text}");
     assert!(!text.contains("0.0 W"), "{text}");
 }
 
