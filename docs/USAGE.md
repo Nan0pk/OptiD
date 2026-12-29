@@ -82,6 +82,74 @@ profile bus name or activate a system service through the normal system bus.
 The wrapper never passes an apply option. No need to stop TLP, TuneD or
 power-profiles-daemon. Avoid running these commands with sudo.
 
+## Find parts that should be asleep
+
+```bash
+./optid-run losses
+```
+
+This watches the machine for 30 seconds. Then it lists the parts that should have
+been asleep and were not, and what kept each one awake. It only reads. It needs
+no root, changes no setting and sends nothing anywhere. For a fair check, close
+what you can and leave the machine alone until it finishes.
+
+| Heading | What it means |
+| --- | --- |
+| POWER | Watts for the whole machine, where a sensor exists. Unplug a laptop first. If the battery moves too slowly to time, add `--seconds 300`. |
+| SHOULD BE ASLEEP | Nothing shows this part in use, or a setting stops it sleeping between uses. Start here. |
+| WORTH CHECKING | It was awake, but something may need it or Linux does not say enough. |
+| USED TO SLEEP, AND STOPPED | It slept when you saved a good state, and does not now. |
+
+`--all` adds the parts that were in use, asleep or not reported. `--json` prints
+the same answer for programs. Some readings need root, such as the CPU chip's
+watts on most Intel and AMD machines. The report names the ones it could not
+read. To include them, run the program itself with `sudo`: `bin/optid-losses` in
+a bundle, `target/release/optid-losses` in a checkout. It still changes nothing.
+
+**Catch a bad update.** Run `./optid-run losses --remember` once the machine
+behaves well. After an update, run `./optid-run losses` again. It names each part
+that stopped sleeping, and any change of kernel, firmware or driver. The saved
+state is `~/.local/state/optid/losses.json`. Delete it to forget.
+
+The list shows evidence, not a saving. How much a part costs is only known after
+[measuring with it on and off](plans/power-loss-plan.md#5-price-it).
+
+### Test it on any machine
+
+The check is one file that needs nothing installed. Each
+[build](https://github.com/Nan0pk/OptiD/actions/workflows/standalone.yml) has one
+for Intel and AMD (`optid-losses-x86_64`) and one for 64-bit Arm
+(`optid-losses-aarch64`). GitHub asks you to sign in to download it there. Copy
+it to the machine and run it:
+
+```bash
+chmod +x optid-losses-x86_64
+./optid-losses-x86_64
+```
+
+To build it yourself, on the kind of processor it is for:
+
+```bash
+rustup target add "$(uname -m)-unknown-linux-musl"
+cargo build --release --locked -p optid-losses --target "$(uname -m)-unknown-linux-musl"
+```
+
+To judge a machine without sitting at it, record there and replay anywhere:
+
+```bash
+./optid-losses-x86_64 --seconds 60 --record machine.txt
+./optid-run losses --replay machine.txt --all
+```
+
+The recording is plain text. It holds the computer's model and firmware version,
+the kernel version, its devices and drivers, and their counters. It leaves out
+network hardware addresses, serial numbers, user names and program names. Read it
+before you share it. A recording with a known answer can become
+[a permanent test](../crates/losses/tests/recordings/README.md).
+
+A virtual machine or container cannot see how its host's hardware sleeps, so the
+check says so there and lists no parts.
+
 ## Keep or remove the tools
 
 Run `./optid-run install` as your normal user. This creates

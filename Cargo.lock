@@ -464,6 +464,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "optid-losses"
+version = "0.7.0-beta.4"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ordered-stream"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

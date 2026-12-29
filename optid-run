@@ -14,6 +14,7 @@ usage() {
     cat <<'HELP'
 Usage: optid-run [command]
   observe [--samples N] [--interval-seconds N]   Read Linux device state (default)
+  losses [options]          Find parts that should be asleep (see losses --help)
   preview [--json]          Explain one decision in a temporary directory
   monitor                   Print successive dry-run decisions until Ctrl+C
   simulate                  Print the deterministic scenario report (JSON)
@@ -28,7 +29,7 @@ HELP
 case "$cmd" in
     -h|--help|help) usage; exit ;;
     preview) [[ $# == 0 || ( $# == 1 && $1 == --json ) ]] || die 'expected preview [--json]' ;;
-    observe|pair-plan) ;;
+    observe|losses|pair-plan) ;;
     report) (( $# == 1 )) || die 'expected report DIRECTORY' ;;
     install|uninstall|bundle|monitor|contracts|simulate) no_args "$@" ;;
     *) die "unknown command: $cmd (try --help)" ;;
@@ -38,7 +39,7 @@ esac
 if [[ $cmd == install || $cmd == uninstall ]]; then
     (( EUID != 0 )) || die 'run as your normal user, without sudo'
 fi
-programs=(optid optctl optid-observe optid-simulation optid-lever-contracts optid-recover rushbench)
+programs=(optid optctl optid-observe optid-losses optid-simulation optid-lever-contracts optid-recover rushbench)
 assets=(optid-run LICENSE AUTHORS README.md config/optid/{policy,contracts}.toml "$fixtures/full-system-matrix-v1.json" "$fixtures/.optid-simulation-root-v1")
 if [[ $cmd == uninstall ]]; then
     [[ ! -L $data && -f $data/.optid-install && $(readlink -- "$link") == "$data/optid-run" ]] ||
@@ -56,6 +57,7 @@ if [[ -f $root/Cargo.toml ]]; then
     build() { (cd "$root"; cargo build --release --locked --target-dir "$root/target" "$@"); }
     case "$cmd" in
         observe) build --bin optid-observe ;;
+        losses) build --bin optid-losses ;;
         preview|monitor) build --bin optid --bin optctl ;;
         contracts) build --bin optid-lever-contracts ;;
         pair-plan|report) build --bin rushbench ;;
@@ -75,6 +77,7 @@ copy_bundle() {
 }
 case "$cmd" in
     observe) exec "$bin/optid-observe" --config "$policy" "$@" ;;
+    losses) exec "$bin/optid-losses" "$@" ;;
     simulate) exec "$bin/optid-simulation" --simulation-root "$root/$fixtures" ;;
     contracts) exec "$bin/optid-lever-contracts" --list ;;
     pair-plan) if (( $# == 0 )); then set -- --pairs 6 --seed 42; fi

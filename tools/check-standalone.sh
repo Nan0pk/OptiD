@@ -22,6 +22,9 @@ export HOME="$work/home with spaces" XDG_DATA_HOME="$work/user data"
 run="$work/$archive/optid-run"
 "$run" observe --samples 2 > observe.txt
 grep -q 'observability.runtime=' observe.txt
+"$run" losses --seconds 2 --record machine.txt --json > losses.json
+"$run" losses --replay machine.txt --json > replay.json
+test ! -e "$HOME/.local/state"
 "$run" preview --json > status.json
 "$run" simulate > sim.json
 "$run" report "$repo/benchmarks/results/2026-06-14" > report.md
@@ -38,13 +41,16 @@ status = load("status.json")
 assert status["boot"]["apply_armed"] is False and status["boot"]["allowlist_gate_enabled"]
 assert status["boot"]["policy_load_state"] == "ok"
 assert status["pipeline_stage"] == "complete"
+losses, replay = load("losses.json"), load("replay.json")
+assert losses["schema_version"] == 1
+assert all(losses[key] == replay[key] for key in ("machine", "seconds", "power", "sensors"))
 sim = load("sim.json")
 assert sim["matrix_passed"] and sim["test_only"] and sim["host_write_attempts"] == 0
 assert sim["reproduction_fixture"]["reproduced"]
 assert len(load("pairs.json")["order"]) == 6
 print("Verified isolated preview and", len(sim["scenario_results"]), "simulated scenarios")
 PY
-for invalid in 'preview --apply' 'apply' 'monitor --no-allowlist' 'simulate --apply'; do
+for invalid in 'preview --apply' 'losses --apply' 'apply' 'monitor --no-allowlist' 'simulate --apply'; do
     if "$run" $invalid >/dev/null 2>&1; then echo "Unexpected success for $invalid"; exit 1; fi
 done
 # monitor keeps the live dry-run loop running until stopped; a TERM at the
