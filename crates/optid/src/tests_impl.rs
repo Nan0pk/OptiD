@@ -994,6 +994,22 @@ device_resume_latency = 100000
     }
 
     #[test]
+    fn another_programs_cpu_limit_is_not_taken_for_optids_own() {
+        use crate::actuator::own_cpu_latency;
+        const NO_LIMIT: i32 = 2_000_000_000;
+        // Nothing of optid's to hand back, whatever others ask for.
+        assert_eq!(own_cpu_latency(None, Some(50)), "unconstrained");
+        assert_eq!(own_cpu_latency(None, Some(NO_LIMIT)), "unconstrained");
+        // In force, and still optid's when somebody else is stricter.
+        assert_eq!(own_cpu_latency(Some(1000), Some(1000)), "1000");
+        assert_eq!(own_cpu_latency(Some(1000), Some(50)), "1000");
+        // Not in force, so the read-back must not confirm it.
+        assert_eq!(own_cpu_latency(Some(1000), Some(NO_LIMIT)), "2000000000");
+        // A sealed daemon cannot read the device, only what it wrote.
+        assert_eq!(own_cpu_latency(Some(1000), None), "1000");
+    }
+
+    #[test]
     fn test_n2_t4_per_device_revert() {
         let temp_dir =
             std::env::temp_dir().join(format!("optid_tests_n2_t4_{}", std::process::id()));
