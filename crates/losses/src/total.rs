@@ -11,6 +11,8 @@ const HWMON: &str = "/sys/class/hwmon";
 const JOULES_PER_MICRO_HOUR: f64 = 3600.0 / 1e6;
 /// No running computer draws less, so a smaller figure is a broken sensor.
 const LEAST_WATTS: f64 = 0.1;
+/// Used when the gauge moved too rarely to be timed.
+pub const OWN_FIGURE: &str = "the battery's own power figure, which may be smoothed";
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Watts {
@@ -189,7 +191,7 @@ fn batteries(end: &Sample, polls: &[Poll], seconds: f64) -> Option<Watts> {
         source: if error.is_some() {
             "the battery's energy counter"
         } else {
-            "the battery's own power figure, which may be smoothed"
+            OWN_FIGURE
         }
         .to_owned(),
         error_watts: error,
@@ -212,14 +214,24 @@ fn by_steps(polls: &[Poll], path: &str, volts: f64, seconds: f64) -> Option<(f64
     if steps.len() < 3 || span < 0.4 * seconds {
         return None;
     }
-    let smallest = steps
+    // Some gauges update only now and then, and jump several units at once. The
+    // unit they count in is what every jump is a multiple of.
+    let unit = steps
         .windows(2)
-        .map(|pair| (pair[0].1 - pair[1].1).abs())
-        .fold(f64::INFINITY, f64::min);
+        .map(|pair| (pair[0].1 - pair[1].1).abs() as u64)
+        .fold(0, common_factor);
     let joules = |micro_hours: f64| micro_hours * JOULES_PER_MICRO_HOUR * volts;
     let watts = joules(first - latest) / span;
-    let error = (joules(smallest) + watts * POLL_SECONDS) / span;
+    let error = (joules(unit as f64) + watts * POLL_SECONDS) / span;
     (watts > 0.0).then_some((watts, error))
+}
+
+fn common_factor(left: u64, right: u64) -> u64 {
+    if right == 0 {
+        left
+    } else {
+        common_factor(right, left % right)
+    }
 }
 
 fn parts(start: &Sample, end: &Sample, seconds: f64) -> Vec<Watts> {
@@ -317,13 +329,15 @@ mod tests {
     #[test]
     fn the_stated_error_covers_the_real_error() {
         for watts in [3.0, 5.5, 9.1, 12.0, 24.8, 61.3] {
-            for refresh in [1, 2, 5] {
+            for refresh in [1, 2, 5, 20, 45] {
                 for seconds in [30, 60, 300] {
                     let polls = gauge(watts, seconds, refresh);
                     let Some((measured, error)) = by_steps(&polls, "e", 1.0, f64::from(seconds))
                     else {
-                        // A gentle load moves the gauge too rarely to time.
-                        assert!(watts < 6.0 && seconds == 30, "{watts} W {seconds} s");
+                        // It is only refused when the gauge moved too rarely.
+                        let energy_steps = watts * f64::from(seconds) / 36.0;
+                        let updates = f64::from(seconds / refresh);
+                        assert!(energy_steps.min(updates) < 5.0, "{watts} W {seconds} s");
                         continue;
                     };
                     assert!(

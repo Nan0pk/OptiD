@@ -4,81 +4,81 @@
 F	/dev/cpu_dma_latency	2000000000
 F	/proc/asound/card0/pcm0c/sub0/status	closed
 F	/proc/asound/card0/pcm0p/sub0/status	closed
-F	/proc/interrupts	           CPU0       CPU1       \n  0:        994          0  IO-APIC   2-edge      timer\n  1:          0          9  IO-APIC   1-edge      i8042\n  4:          0         13  IO-APIC   4-edge      ttyS0\n  8:          1          0  IO-APIC   8-edge      rtc0\n  9:          0          0  IO-APIC   9-fasteoi   acpi\n 12:          3          0  IO-APIC  12-edge      i8042\n 24:          0          0 PCI-MSIX-0000:00:02.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 25:          0          0 PCI-MSIX-0000:00:03.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 26:          0          0 PCI-MSIX-0000:00:05.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 27:          0         98 PCI-MSIX-0000:00:06.0   0-edge      xhci_hcd\n 30:         12          0 PCI-MSIX-0000:01:00.0   0-edge      nvme0q0\n 31:          0          0 PCI-MSIX-0000:01:00.0   1-edge      nvme0q1\n 32:          3          0 PCI-MSIX-0000:01:00.0   2-edge      nvme0q2\n 33:          0          6 PCI-MSI-0000:00:1f.2   0-edge      ahci[0000:00:1f.2]\n 34:          0         12 PCI-MSIX-0000:02:00.0   0-edge      eth0-rx-0\n 35:          0          0 PCI-MSIX-0000:02:00.0   1-edge      eth0-tx-0\n 36:          0          2 PCI-MSIX-0000:02:00.0   2-edge      eth0\n 37:        296          0 PCI-MSI-0000:00:04.0   0-edge      snd_hda_intel:card0\nNMI:          0          0   Non-maskable interrupts\nLOC:       7667       5523   Local timer interrupts\nSPU:          0          0   Spurious interrupts\nPMI:          0          0   Performance monitoring interrupts\nIWI:          1          1   IRQ work interrupts\nRTR:          0          0   APIC ICR read retries\nRES:         57         54   Rescheduling interrupts\nCAL:       1209       1243   Function call interrupts\nTLB:         17         17   TLB shootdowns\nTRM:          0          0   Thermal event interrupts\nTHR:          0          0   Threshold APIC interrupts\nDFR:          0          0   Deferred Error APIC interrupts\nMCE:          0          0   Machine check exceptions\nMCP:          0          0   Machine check polls\nERR:          0\nMIS:          0\nPIN:          0          0   Posted-interrupt notification event\nNPI:          0          0   Nested posted-interrupt event\nPIW:          0          0   Posted-interrupt wakeup event\nVPMI:          0          0  Perf Guest Mediated PMI
+F	/proc/interrupts	           CPU0       CPU1       \n  0:        602          0  IO-APIC   2-edge      timer\n  1:          0          9  IO-APIC   1-edge      i8042\n  4:          0         13  IO-APIC   4-edge      ttyS0\n  8:          1          0  IO-APIC   8-edge      rtc0\n  9:          0          0  IO-APIC   9-fasteoi   acpi\n 12:          3          0  IO-APIC  12-edge      i8042\n 24:          0          0 PCI-MSIX-0000:00:02.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 25:          0          0 PCI-MSIX-0000:00:03.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 26:          0          0 PCI-MSIX-0000:00:05.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 27:          0         98 PCI-MSIX-0000:00:06.0   0-edge      xhci_hcd\n 30:         12          0 PCI-MSIX-0000:01:00.0   0-edge      nvme0q0\n 31:          0          0 PCI-MSIX-0000:01:00.0   1-edge      nvme0q1\n 32:          3          0 PCI-MSIX-0000:01:00.0   2-edge      nvme0q2\n 33:          0          6 PCI-MSI-0000:00:1f.2   0-edge      ahci[0000:00:1f.2]\n 34:          0         14 PCI-MSIX-0000:02:00.0   0-edge      eth0-rx-0\n 35:          0          0 PCI-MSIX-0000:02:00.0   1-edge      eth0-tx-0\n 36:          0          2 PCI-MSIX-0000:02:00.0   2-edge      eth0\n 37:        295          0 PCI-MSI-0000:00:04.0   0-edge      snd_hda_intel:card0\nNMI:          0          0   Non-maskable interrupts\nLOC:       4711       6387   Local timer interrupts\nSPU:          0          0   Spurious interrupts\nPMI:          0          0   Performance monitoring interrupts\nIWI:          1          1   IRQ work interrupts\nRTR:          0          0   APIC ICR read retries\nRES:         38         75   Rescheduling interrupts\nCAL:       1192       1204   Function call interrupts\nTLB:          7         10   TLB shootdowns\nTRM:          0          0   Thermal event interrupts\nTHR:          0          0   Threshold APIC interrupts\nDFR:          0          0   Deferred Error APIC interrupts\nMCE:          0          0   Machine check exceptions\nMCP:          0          0   Machine check polls\nERR:          0\nMIS:          0\nPIN:          0          0   Posted-interrupt notification event\nNPI:          0          0   Nested posted-interrupt event\nPIW:          0          0   Posted-interrupt wakeup event\nVPMI:          0          0  Perf Guest Mediated PMI
 F	/proc/sys/kernel/osrelease	7.0.0-56-generic
 F	/sys/bus/pci/devices/0000:00:00.0/class	0x060000
 F	/sys/bus/pci/devices/0000:00:00.0/power/control	auto
-F	/sys/bus/pci/devices/0000:00:00.0/power/runtime_active_time	13858
+F	/sys/bus/pci/devices/0000:00:00.0/power/runtime_active_time	11753
 F	/sys/bus/pci/devices/0000:00:00.0/power/runtime_status	suspended
-F	/sys/bus/pci/devices/0000:00:00.0/power/runtime_suspended_time	12739
+F	/sys/bus/pci/devices/0000:00:00.0/power/runtime_suspended_time	12708
 F	/sys/bus/pci/devices/0000:00:00.0/power_state	D0
 F	/sys/bus/pci/devices/0000:00:00.0/vendor	0x8086
 F	/sys/bus/pci/devices/0000:00:01.0/class	0x030000
 F	/sys/bus/pci/devices/0000:00:01.0/power/control	auto
-F	/sys/bus/pci/devices/0000:00:01.0/power/runtime_active_time	26598
+F	/sys/bus/pci/devices/0000:00:01.0/power/runtime_active_time	24463
 F	/sys/bus/pci/devices/0000:00:01.0/power/runtime_status	active
 F	/sys/bus/pci/devices/0000:00:01.0/power/runtime_suspended_time	0
 F	/sys/bus/pci/devices/0000:00:01.0/power_state	D0
 F	/sys/bus/pci/devices/0000:00:01.0/vendor	0x1234
 F	/sys/bus/pci/devices/0000:00:02.0/class	0x060400
 F	/sys/bus/pci/devices/0000:00:02.0/power/control	auto
-F	/sys/bus/pci/devices/0000:00:02.0/power/runtime_active_time	26600
+F	/sys/bus/pci/devices/0000:00:02.0/power/runtime_active_time	24465
 F	/sys/bus/pci/devices/0000:00:02.0/power/runtime_status	active
 F	/sys/bus/pci/devices/0000:00:02.0/power/runtime_suspended_time	0
 F	/sys/bus/pci/devices/0000:00:02.0/power_state	D0
 F	/sys/bus/pci/devices/0000:00:02.0/vendor	0x1b36
 F	/sys/bus/pci/devices/0000:00:03.0/class	0x060400
 F	/sys/bus/pci/devices/0000:00:03.0/power/control	auto
-F	/sys/bus/pci/devices/0000:00:03.0/power/runtime_active_time	26601
+F	/sys/bus/pci/devices/0000:00:03.0/power/runtime_active_time	24466
 F	/sys/bus/pci/devices/0000:00:03.0/power/runtime_status	active
 F	/sys/bus/pci/devices/0000:00:03.0/power/runtime_suspended_time	0
 F	/sys/bus/pci/devices/0000:00:03.0/power_state	D0
 F	/sys/bus/pci/devices/0000:00:03.0/vendor	0x1b36
 F	/sys/bus/pci/devices/0000:00:04.0/class	0x040300
 F	/sys/bus/pci/devices/0000:00:04.0/power/control	auto
-F	/sys/bus/pci/devices/0000:00:04.0/power/runtime_active_time	26602
+F	/sys/bus/pci/devices/0000:00:04.0/power/runtime_active_time	24467
 F	/sys/bus/pci/devices/0000:00:04.0/power/runtime_status	active
 F	/sys/bus/pci/devices/0000:00:04.0/power/runtime_suspended_time	0
 F	/sys/bus/pci/devices/0000:00:04.0/power_state	D0
 F	/sys/bus/pci/devices/0000:00:04.0/vendor	0x8086
 F	/sys/bus/pci/devices/0000:00:05.0/class	0x060400
 F	/sys/bus/pci/devices/0000:00:05.0/power/control	auto
-F	/sys/bus/pci/devices/0000:00:05.0/power/runtime_active_time	26604
+F	/sys/bus/pci/devices/0000:00:05.0/power/runtime_active_time	24468
 F	/sys/bus/pci/devices/0000:00:05.0/power/runtime_status	active
 F	/sys/bus/pci/devices/0000:00:05.0/power/runtime_suspended_time	0
 F	/sys/bus/pci/devices/0000:00:05.0/power_state	D0
 F	/sys/bus/pci/devices/0000:00:05.0/vendor	0x1b36
 F	/sys/bus/pci/devices/0000:00:06.0/class	0x0c0330
 F	/sys/bus/pci/devices/0000:00:06.0/power/control	auto
-F	/sys/bus/pci/devices/0000:00:06.0/power/runtime_active_time	26605
+F	/sys/bus/pci/devices/0000:00:06.0/power/runtime_active_time	24470
 F	/sys/bus/pci/devices/0000:00:06.0/power/runtime_status	active
 F	/sys/bus/pci/devices/0000:00:06.0/power/runtime_suspended_time	0
 F	/sys/bus/pci/devices/0000:00:06.0/power_state	D0
 F	/sys/bus/pci/devices/0000:00:06.0/vendor	0x1b36
 F	/sys/bus/pci/devices/0000:00:1f.0/class	0x060100
 F	/sys/bus/pci/devices/0000:00:1f.0/power/control	auto
-F	/sys/bus/pci/devices/0000:00:1f.0/power/runtime_active_time	13861
+F	/sys/bus/pci/devices/0000:00:1f.0/power/runtime_active_time	11754
 F	/sys/bus/pci/devices/0000:00:1f.0/power/runtime_status	suspended
-F	/sys/bus/pci/devices/0000:00:1f.0/power/runtime_suspended_time	12744
+F	/sys/bus/pci/devices/0000:00:1f.0/power/runtime_suspended_time	12715
 F	/sys/bus/pci/devices/0000:00:1f.0/power_state	D0
 F	/sys/bus/pci/devices/0000:00:1f.0/vendor	0x8086
 F	/sys/bus/pci/devices/0000:00:1f.2/class	0x010601
 F	/sys/bus/pci/devices/0000:00:1f.2/power/control	auto
-F	/sys/bus/pci/devices/0000:00:1f.2/power/runtime_active_time	26607
+F	/sys/bus/pci/devices/0000:00:1f.2/power/runtime_active_time	24471
 F	/sys/bus/pci/devices/0000:00:1f.2/power/runtime_status	active
 F	/sys/bus/pci/devices/0000:00:1f.2/power/runtime_suspended_time	0
 F	/sys/bus/pci/devices/0000:00:1f.2/power_state	D0
 F	/sys/bus/pci/devices/0000:00:1f.2/vendor	0x8086
 F	/sys/bus/pci/devices/0000:00:1f.3/class	0x0c0500
 F	/sys/bus/pci/devices/0000:00:1f.3/power/control	auto
-F	/sys/bus/pci/devices/0000:00:1f.3/power/runtime_active_time	13862
+F	/sys/bus/pci/devices/0000:00:1f.3/power/runtime_active_time	11754
 F	/sys/bus/pci/devices/0000:00:1f.3/power/runtime_status	suspended
-F	/sys/bus/pci/devices/0000:00:1f.3/power/runtime_suspended_time	12746
+F	/sys/bus/pci/devices/0000:00:1f.3/power/runtime_suspended_time	12717
 F	/sys/bus/pci/devices/0000:00:1f.3/power_state	D0
 F	/sys/bus/pci/devices/0000:00:1f.3/vendor	0x8086
 F	/sys/bus/pci/devices/0000:01:00.0/class	0x010802
 F	/sys/bus/pci/devices/0000:01:00.0/power/control	auto
-F	/sys/bus/pci/devices/0000:01:00.0/power/runtime_active_time	26609
+F	/sys/bus/pci/devices/0000:01:00.0/power/runtime_active_time	24473
 F	/sys/bus/pci/devices/0000:01:00.0/power/runtime_status	active
 F	/sys/bus/pci/devices/0000:01:00.0/power/runtime_suspended_time	0
 F	/sys/bus/pci/devices/0000:01:00.0/power_state	D0
@@ -87,38 +87,38 @@ F	/sys/bus/pci/devices/0000:02:00.0/class	0x020000
 F	/sys/bus/pci/devices/0000:02:00.0/net/eth0/carrier	0
 F	/sys/bus/pci/devices/0000:02:00.0/net/eth0/flags	0x1003
 F	/sys/bus/pci/devices/0000:02:00.0/power/control	auto
-F	/sys/bus/pci/devices/0000:02:00.0/power/runtime_active_time	26611
+F	/sys/bus/pci/devices/0000:02:00.0/power/runtime_active_time	24473
 F	/sys/bus/pci/devices/0000:02:00.0/power/runtime_status	active
 F	/sys/bus/pci/devices/0000:02:00.0/power/runtime_suspended_time	0
 F	/sys/bus/pci/devices/0000:02:00.0/power_state	D0
 F	/sys/bus/pci/devices/0000:02:00.0/vendor	0x8086
 F	/sys/bus/pci/devices/0000:03:00.0/class	0x030000
 F	/sys/bus/pci/devices/0000:03:00.0/power/control	auto
-F	/sys/bus/pci/devices/0000:03:00.0/power/runtime_active_time	13862
+F	/sys/bus/pci/devices/0000:03:00.0/power/runtime_active_time	11754
 F	/sys/bus/pci/devices/0000:03:00.0/power/runtime_status	suspended
-F	/sys/bus/pci/devices/0000:03:00.0/power/runtime_suspended_time	12750
+F	/sys/bus/pci/devices/0000:03:00.0/power/runtime_suspended_time	12721
 F	/sys/bus/pci/devices/0000:03:00.0/power_state	D0
 F	/sys/bus/pci/devices/0000:03:00.0/vendor	0x1002
 F	/sys/bus/usb/devices/1-1/bDeviceClass	00
 F	/sys/bus/usb/devices/1-1/power/control	auto
-F	/sys/bus/usb/devices/1-1/power/runtime_active_time	13577
+F	/sys/bus/usb/devices/1-1/power/runtime_active_time	11839
 F	/sys/bus/usb/devices/1-1/power/runtime_status	suspended
-F	/sys/bus/usb/devices/1-1/power/runtime_suspended_time	10471
+F	/sys/bus/usb/devices/1-1/power/runtime_suspended_time	10658
 F	/sys/bus/usb/devices/1-1:1.0/bInterfaceClass	03
 F	/sys/bus/usb/devices/2-2/bDeviceClass	00
 F	/sys/bus/usb/devices/2-2/power/control	auto
-F	/sys/bus/usb/devices/2-2/power/runtime_active_time	23916
+F	/sys/bus/usb/devices/2-2/power/runtime_active_time	22365
 F	/sys/bus/usb/devices/2-2/power/runtime_status	active
 F	/sys/bus/usb/devices/2-2/power/runtime_suspended_time	0
 F	/sys/bus/usb/devices/2-2:1.0/bInterfaceClass	08
 F	/sys/bus/usb/devices/usb1/bDeviceClass	09
 F	/sys/bus/usb/devices/usb1/power/control	auto
-F	/sys/bus/usb/devices/usb1/power/runtime_active_time	14075
+F	/sys/bus/usb/devices/usb1/power/runtime_active_time	12295
 F	/sys/bus/usb/devices/usb1/power/runtime_status	suspended
-F	/sys/bus/usb/devices/usb1/power/runtime_suspended_time	10470
+F	/sys/bus/usb/devices/usb1/power/runtime_suspended_time	10658
 F	/sys/bus/usb/devices/usb2/bDeviceClass	09
 F	/sys/bus/usb/devices/usb2/power/control	auto
-F	/sys/bus/usb/devices/usb2/power/runtime_active_time	24446
+F	/sys/bus/usb/devices/usb2/power/runtime_active_time	22914
 F	/sys/bus/usb/devices/usb2/power/runtime_status	active
 F	/sys/bus/usb/devices/usb2/power/runtime_suspended_time	0
 F	/sys/class/dmi/id/bios_version	1.16.3-debian-1.16.3-2
@@ -145,8 +145,8 @@ F	/sys/class/scsi_host/host3/link_power_management_policy	max_performance
 F	/sys/class/scsi_host/host4/link_power_management_policy	max_performance
 F	/sys/class/scsi_host/host5/link_power_management_policy	max_performance
 F	/sys/class/sound/hwC0D0/chip_name	Generic
-F	/sys/class/sound/hwC0D0/power_off_acct	17711
-F	/sys/class/sound/hwC0D0/power_on_acct	1682
+F	/sys/class/sound/hwC0D0/power_off_acct	17343
+F	/sys/class/sound/hwC0D0/power_on_acct	1894
 F	/sys/class/sound/hwC0D0/vendor_name	QEMU
 F	/sys/devices/system/cpu/cpu0/power/pm_qos_resume_latency_us	0
 F	/sys/devices/system/cpu/cpu1/power/pm_qos_resume_latency_us	0
@@ -156,7 +156,7 @@ F	/sys/module/nvme_core/parameters/default_ps_max_latency_us	100000
 F	/sys/module/pcie_aspm/parameters/policy	[default] performance powersave powersupersave
 F	/sys/module/snd_hda_intel/parameters/power_save	1
 F	fact:arch	x86_64
-F	fact:cpu-times	 17 0 790 4259 1 0 32 0 0 0
+F	fact:cpu-times	 16 0 607 4109 1 0 17 0 0 0
 L	/sys/bus/pci/devices/0000:00:00.0	../../../devices/pci0000:00/0000:00:00.0
 L	/sys/bus/pci/devices/0000:00:01.0	../../../devices/pci0000:00/0000:00:01.0
 L	/sys/bus/pci/devices/0000:00:01.0/driver	../../../bus/pci/drivers/bochs-drm
@@ -280,90 +280,143 @@ D	/sys/devices/system/cpu	present
 D	/sys/devices/system/cpu	smt
 D	/sys/devices/system/cpu	uevent
 D	/sys/devices/system/cpu	vulnerabilities
-P	0.037	/sys/class/power_supply/test_battery/charge_now	50
-P	0.038	/sys/class/power_supply/test_battery/voltage_now	12000000
-P	0.038	/sys/class/power_supply/test_battery/current_now	750000
+P	0.036	/sys/class/power_supply/test_battery/charge_now	50
+P	0.037	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	0.037	/sys/class/power_supply/test_battery/current_now	750000
 P	1.001	/sys/class/power_supply/test_battery/charge_now	50
-P	1.002	/sys/class/power_supply/test_battery/voltage_now	12000000
-P	1.002	/sys/class/power_supply/test_battery/current_now	750000
+P	1.001	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	1.001	/sys/class/power_supply/test_battery/current_now	750000
 P	2.001	/sys/class/power_supply/test_battery/charge_now	50
-P	2.002	/sys/class/power_supply/test_battery/voltage_now	12000000
-P	2.003	/sys/class/power_supply/test_battery/current_now	750000
+P	2.001	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	2.001	/sys/class/power_supply/test_battery/current_now	750000
 P	3.001	/sys/class/power_supply/test_battery/charge_now	50
-P	3.002	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	3.001	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	3.002	/sys/class/power_supply/test_battery/current_now	750000
 P	4.001	/sys/class/power_supply/test_battery/charge_now	50
 P	4.002	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	4.002	/sys/class/power_supply/test_battery/current_now	750000
 P	5.001	/sys/class/power_supply/test_battery/charge_now	50
-P	5.002	/sys/class/power_supply/test_battery/voltage_now	12000000
-P	5.002	/sys/class/power_supply/test_battery/current_now	750000
+P	5.001	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	5.001	/sys/class/power_supply/test_battery/current_now	750000
 P	6.001	/sys/class/power_supply/test_battery/charge_now	50
 P	6.001	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	6.002	/sys/class/power_supply/test_battery/current_now	750000
 P	7.001	/sys/class/power_supply/test_battery/charge_now	50
-P	7.001	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	7.002	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	7.002	/sys/class/power_supply/test_battery/current_now	750000
 P	8.001	/sys/class/power_supply/test_battery/charge_now	50
 P	8.002	/sys/class/power_supply/test_battery/voltage_now	12000000
-P	8.003	/sys/class/power_supply/test_battery/current_now	750000
+P	8.002	/sys/class/power_supply/test_battery/current_now	750000
 P	9.001	/sys/class/power_supply/test_battery/charge_now	50
 P	9.001	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	9.002	/sys/class/power_supply/test_battery/current_now	750000
 P	10.001	/sys/class/power_supply/test_battery/charge_now	50
-P	10.002	/sys/class/power_supply/test_battery/voltage_now	12000000
-P	10.003	/sys/class/power_supply/test_battery/current_now	750000
+P	10.001	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	10.002	/sys/class/power_supply/test_battery/current_now	750000
 P	11.001	/sys/class/power_supply/test_battery/charge_now	50
-P	11.001	/sys/class/power_supply/test_battery/voltage_now	12000000
-P	11.001	/sys/class/power_supply/test_battery/current_now	750000
-P	12.000	/sys/class/power_supply/test_battery/charge_now	50
+P	11.002	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	11.002	/sys/class/power_supply/test_battery/current_now	750000
+P	12.001	/sys/class/power_supply/test_battery/charge_now	50
 P	12.001	/sys/class/power_supply/test_battery/voltage_now	12000000
-P	12.001	/sys/class/power_supply/test_battery/current_now	750000
+P	12.002	/sys/class/power_supply/test_battery/current_now	750000
 P	13.001	/sys/class/power_supply/test_battery/charge_now	50
 P	13.002	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	13.002	/sys/class/power_supply/test_battery/current_now	750000
 P	14.001	/sys/class/power_supply/test_battery/charge_now	50
 P	14.001	/sys/class/power_supply/test_battery/voltage_now	12000000
-P	14.001	/sys/class/power_supply/test_battery/current_now	750000
+P	14.002	/sys/class/power_supply/test_battery/current_now	750000
 P	15.001	/sys/class/power_supply/test_battery/charge_now	50
-P	15.002	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	15.001	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	15.002	/sys/class/power_supply/test_battery/current_now	750000
 P	16.001	/sys/class/power_supply/test_battery/charge_now	50
 P	16.002	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	16.002	/sys/class/power_supply/test_battery/current_now	750000
 P	17.001	/sys/class/power_supply/test_battery/charge_now	50
-P	17.001	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	17.002	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	17.002	/sys/class/power_supply/test_battery/current_now	750000
-P	18.001	/sys/class/power_supply/test_battery/charge_now	50
-P	18.002	/sys/class/power_supply/test_battery/voltage_now	12000000
-P	18.003	/sys/class/power_supply/test_battery/current_now	750000
+P	18.000	/sys/class/power_supply/test_battery/charge_now	50
+P	18.001	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	18.001	/sys/class/power_supply/test_battery/current_now	750000
 P	19.001	/sys/class/power_supply/test_battery/charge_now	50
-P	19.001	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	19.002	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	19.002	/sys/class/power_supply/test_battery/current_now	750000
 P	20.001	/sys/class/power_supply/test_battery/charge_now	50
-P	20.002	/sys/class/power_supply/test_battery/voltage_now	12000000
+P	20.001	/sys/class/power_supply/test_battery/voltage_now	12000000
 P	20.002	/sys/class/power_supply/test_battery/current_now	750000
 @end
-F	/proc/interrupts	           CPU0       CPU1       \n  0:        994          0  IO-APIC   2-edge      timer\n  1:          0          9  IO-APIC   1-edge      i8042\n  4:          0         13  IO-APIC   4-edge      ttyS0\n  8:          1          0  IO-APIC   8-edge      rtc0\n  9:          0          0  IO-APIC   9-fasteoi   acpi\n 12:          3          0  IO-APIC  12-edge      i8042\n 24:          0          0 PCI-MSIX-0000:00:02.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 25:          0          0 PCI-MSIX-0000:00:03.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 26:          0          0 PCI-MSIX-0000:00:05.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 27:          0         98 PCI-MSIX-0000:00:06.0   0-edge      xhci_hcd\n 30:         12          0 PCI-MSIX-0000:01:00.0   0-edge      nvme0q0\n 31:          0          0 PCI-MSIX-0000:01:00.0   1-edge      nvme0q1\n 32:          3          0 PCI-MSIX-0000:01:00.0   2-edge      nvme0q2\n 33:          0          6 PCI-MSI-0000:00:1f.2   0-edge      ahci[0000:00:1f.2]\n 34:          0         32 PCI-MSIX-0000:02:00.0   0-edge      eth0-rx-0\n 35:          0          0 PCI-MSIX-0000:02:00.0   1-edge      eth0-tx-0\n 36:          0          2 PCI-MSIX-0000:02:00.0   2-edge      eth0\n 37:        296          0 PCI-MSI-0000:00:04.0   0-edge      snd_hda_intel:card0\nNMI:          0          0   Non-maskable interrupts\nLOC:       9619       6030   Local timer interrupts\nSPU:          0          0   Spurious interrupts\nPMI:          0          0   Performance monitoring interrupts\nIWI:          1          1   IRQ work interrupts\nRTR:          0          0   APIC ICR read retries\nRES:         77         74   Rescheduling interrupts\nCAL:       1327       1417   Function call interrupts\nTLB:         17         17   TLB shootdowns\nTRM:          0          0   Thermal event interrupts\nTHR:          0          0   Threshold APIC interrupts\nDFR:          0          0   Deferred Error APIC interrupts\nMCE:          0          0   Machine check exceptions\nMCP:          0          0   Machine check polls\nERR:          0\nMIS:          0\nPIN:          0          0   Posted-interrupt notification event\nNPI:          0          0   Nested posted-interrupt event\nPIW:          0          0   Posted-interrupt wakeup event\nVPMI:          0          0  Perf Guest Mediated PMI
-F	/sys/bus/pci/devices/0000:00:00.0/power/runtime_suspended_time	32745
-F	/sys/bus/pci/devices/0000:00:01.0/power/runtime_active_time	46605
-F	/sys/bus/pci/devices/0000:00:02.0/power/runtime_active_time	46607
-F	/sys/bus/pci/devices/0000:00:03.0/power/runtime_active_time	46609
-F	/sys/bus/pci/devices/0000:00:04.0/power/runtime_active_time	46611
-F	/sys/bus/pci/devices/0000:00:05.0/power/runtime_active_time	46614
-F	/sys/bus/pci/devices/0000:00:06.0/power/runtime_active_time	46616
-F	/sys/bus/pci/devices/0000:00:1f.0/power/runtime_suspended_time	32756
-F	/sys/bus/pci/devices/0000:00:1f.2/power/runtime_active_time	46620
-F	/sys/bus/pci/devices/0000:00:1f.3/power/runtime_suspended_time	32760
-F	/sys/bus/pci/devices/0000:01:00.0/power/runtime_active_time	46624
-F	/sys/bus/pci/devices/0000:02:00.0/power/runtime_active_time	46626
-F	/sys/bus/pci/devices/0000:03:00.0/power/runtime_suspended_time	32767
-F	/sys/bus/usb/devices/1-1/power/runtime_suspended_time	30488
-F	/sys/bus/usb/devices/2-2/power/runtime_active_time	43933
-F	/sys/bus/usb/devices/usb1/power/runtime_suspended_time	30488
-F	/sys/bus/usb/devices/usb2/power/runtime_active_time	44464
-F	/sys/class/sound/hwC0D0/power_off_acct	37716
-F	fact:cpu-times	 19 0 806 8202 1 0 32 0 0 0
+F	/proc/interrupts	           CPU0       CPU1       \n  0:        602          0  IO-APIC   2-edge      timer\n  1:          0          9  IO-APIC   1-edge      i8042\n  4:          0         13  IO-APIC   4-edge      ttyS0\n  8:          1          0  IO-APIC   8-edge      rtc0\n  9:          0          0  IO-APIC   9-fasteoi   acpi\n 12:          3          0  IO-APIC  12-edge      i8042\n 24:          0          0 PCI-MSIX-0000:00:02.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 25:          0          0 PCI-MSIX-0000:00:03.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 26:          0          0 PCI-MSIX-0000:00:05.0   0-edge      PCIe PME, aerdrv, PCIe bwctrl\n 27:          0         98 PCI-MSIX-0000:00:06.0   0-edge      xhci_hcd\n 30:         12          0 PCI-MSIX-0000:01:00.0   0-edge      nvme0q0\n 31:          0          0 PCI-MSIX-0000:01:00.0   1-edge      nvme0q1\n 32:          3          0 PCI-MSIX-0000:01:00.0   2-edge      nvme0q2\n 33:          0          6 PCI-MSI-0000:00:1f.2   0-edge      ahci[0000:00:1f.2]\n 34:          0         34 PCI-MSIX-0000:02:00.0   0-edge      eth0-rx-0\n 35:          0          0 PCI-MSIX-0000:02:00.0   1-edge      eth0-tx-0\n 36:          0          2 PCI-MSIX-0000:02:00.0   2-edge      eth0\n 37:        295          0 PCI-MSI-0000:00:04.0   0-edge      snd_hda_intel:card0\nNMI:          0          0   Non-maskable interrupts\nLOC:       5270       8243   Local timer interrupts\nSPU:          0          0   Spurious interrupts\nPMI:          0          0   Performance monitoring interrupts\nIWI:          1          1   IRQ work interrupts\nRTR:          0          0   APIC ICR read retries\nRES:         54         95   Rescheduling interrupts\nCAL:       1433       1252   Function call interrupts\nTLB:          7         10   TLB shootdowns\nTRM:          0          0   Thermal event interrupts\nTHR:          0          0   Threshold APIC interrupts\nDFR:          0          0   Deferred Error APIC interrupts\nMCE:          0          0   Machine check exceptions\nMCP:          0          0   Machine check polls\nERR:          0\nMIS:          0\nPIN:          0          0   Posted-interrupt notification event\nNPI:          0          0   Nested posted-interrupt event\nPIW:          0          0   Posted-interrupt wakeup event\nVPMI:          0          0  Perf Guest Mediated PMI
+F	/sys/bus/pci/devices/0000:00:00.0/power/runtime_suspended_time	32720
+F	/sys/bus/pci/devices/0000:00:01.0/power/runtime_active_time	44475
+F	/sys/bus/pci/devices/0000:00:02.0/power/runtime_active_time	44477
+F	/sys/bus/pci/devices/0000:00:03.0/power/runtime_active_time	44480
+F	/sys/bus/pci/devices/0000:00:04.0/power/runtime_active_time	44482
+F	/sys/bus/pci/devices/0000:00:05.0/power/runtime_active_time	44484
+F	/sys/bus/pci/devices/0000:00:06.0/power/runtime_active_time	44486
+F	/sys/bus/pci/devices/0000:00:1f.0/power/runtime_suspended_time	32733
+F	/sys/bus/pci/devices/0000:00:1f.2/power/runtime_active_time	44489
+F	/sys/bus/pci/devices/0000:00:1f.3/power/runtime_suspended_time	32736
+F	/sys/bus/pci/devices/0000:01:00.0/power/runtime_active_time	44494
+F	/sys/bus/pci/devices/0000:02:00.0/power/runtime_active_time	44495
+F	/sys/bus/pci/devices/0000:03:00.0/power/runtime_suspended_time	32744
+F	/sys/bus/usb/devices/1-1/power/runtime_suspended_time	30681
+F	/sys/bus/usb/devices/2-2/power/runtime_active_time	42388
+F	/sys/bus/usb/devices/usb1/power/runtime_suspended_time	30681
+F	/sys/bus/usb/devices/usb2/power/runtime_active_time	42937
+F	/sys/class/sound/hwC0D0/power_off_acct	37347
+F	/sys/kernel/debug/pm_genpd/pm_genpd_summary	domain                          status          children        performance\n    /device                         runtime status                  managed by\n------------------------------------------------------------------------------
+F	fact:cpu-times	 19 0 617 8057 1 0 17 0 0 0
+L	/sys/class/hwmon/hwmon0/device	../../nvme0
+L	/sys/class/hwmon/hwmon1/device	../../test_ac
+L	/sys/class/hwmon/hwmon2/device	../../test_battery
+L	/sys/class/hwmon/hwmon3/device	../../test_usb
+D	/sys/bus/acpi/devices	ACPI0010:00
+D	/sys/bus/acpi/devices	LNXCPU:00
+D	/sys/bus/acpi/devices	LNXCPU:01
+D	/sys/bus/acpi/devices	LNXPWRBN:00
+D	/sys/bus/acpi/devices	LNXSYBUS:00
+D	/sys/bus/acpi/devices	LNXSYBUS:01
+D	/sys/bus/acpi/devices	LNXSYSTM:00
+D	/sys/bus/acpi/devices	PNP0103:00
+D	/sys/bus/acpi/devices	PNP0303:00
+D	/sys/bus/acpi/devices	PNP0400:00
+D	/sys/bus/acpi/devices	PNP0501:00
+D	/sys/bus/acpi/devices	PNP0A06:00
+D	/sys/bus/acpi/devices	PNP0A06:01
+D	/sys/bus/acpi/devices	PNP0A06:02
+D	/sys/bus/acpi/devices	PNP0A08:00
+D	/sys/bus/acpi/devices	PNP0B00:00
+D	/sys/bus/acpi/devices	PNP0C01:00
+D	/sys/bus/acpi/devices	PNP0C0F:00
+D	/sys/bus/acpi/devices	PNP0C0F:01
+D	/sys/bus/acpi/devices	PNP0C0F:02
+D	/sys/bus/acpi/devices	PNP0C0F:03
+D	/sys/bus/acpi/devices	PNP0C0F:04
+D	/sys/bus/acpi/devices	PNP0C0F:05
+D	/sys/bus/acpi/devices	PNP0C0F:06
+D	/sys/bus/acpi/devices	PNP0C0F:07
+D	/sys/bus/acpi/devices	PNP0C0F:08
+D	/sys/bus/acpi/devices	PNP0C0F:09
+D	/sys/bus/acpi/devices	PNP0C0F:0a
+D	/sys/bus/acpi/devices	PNP0C0F:0b
+D	/sys/bus/acpi/devices	PNP0C0F:0c
+D	/sys/bus/acpi/devices	PNP0C0F:0d
+D	/sys/bus/acpi/devices	PNP0C0F:0e
+D	/sys/bus/acpi/devices	PNP0C0F:0f
+D	/sys/bus/acpi/devices	PNP0F13:00
+D	/sys/bus/acpi/devices	QEMU0002:00
+D	/sys/bus/acpi/devices	device:00
+D	/sys/bus/acpi/devices	device:01
+D	/sys/bus/acpi/devices	device:02
+D	/sys/bus/acpi/devices	device:03
+D	/sys/bus/acpi/devices	device:04
+D	/sys/bus/acpi/devices	device:05
+D	/sys/bus/acpi/devices	device:06
+D	/sys/bus/acpi/devices	device:07
+D	/sys/bus/acpi/devices	device:08
+D	/sys/bus/acpi/devices	device:09
+D	/sys/bus/acpi/devices	device:0a
+D	/sys/bus/acpi/devices	device:0b
+D	/sys/bus/acpi/devices	device:0c
 D	/sys/class/hwmon	hwmon0
 D	/sys/class/hwmon	hwmon1
 D	/sys/class/hwmon	hwmon2

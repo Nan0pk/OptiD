@@ -103,17 +103,21 @@ pub fn judge(start: &Sample, end: &Sample, seconds: f64) -> Vec<Part> {
     let idle = busy_percent(start, end).map(|busy| 100.0 - busy);
     let mut parts = Vec::new();
     parts.extend(graphics(start, end));
+    parts.extend(hidden_graphics(end));
     parts.extend(network(start, end));
     parts.extend(sound(start, end));
     parts.extend(disks(end));
     parts.extend(usb(start, end));
     parts.extend(other_pci(start, end));
     parts.extend(screens(end));
+    parts.extend(fans(end));
     parts.extend(suspend(end));
     parts.extend(cores(start, end, idle, seconds));
-    let deep = share_of(start.chip_deep_us, end.chip_deep_us, seconds * 1e6);
+    let levels = chip_levels(start, end, seconds);
+    let deep = share_of(start.chip_deep_us, end.chip_deep_us, seconds * 1e6)
+        .or(levels.last().map(|(_, share)| *share));
     parts.extend(links(start, end, idle, deep));
-    let chip = chip(end, idle, deep, &parts);
+    let chip = chip(end, idle, deep, &levels, &parts);
     parts.push(chip);
     parts.sort_by_key(|part| part.verdict);
     parts
@@ -295,6 +299,15 @@ fn graphics(start: &Sample, end: &Sample) -> Vec<Part> {
         );
     }
     parts
+}
+
+fn hidden_graphics(end: &Sample) -> Option<Part> {
+    let visible = end.pci.iter().any(PciDevice::is_separate_card);
+    (end.graphics_hidden && !visible).then(|| {
+        Part::new("graphics:hidden", "Separate graphics card", Verdict::Check)
+            .state("switched off by the laptop's own setting, so Linux cannot see it")
+            .why("nothing here shows whether it still has power")
+    })
 }
 
 /// All functions of a card share one power switch, so one of them can keep the
@@ -537,6 +550,16 @@ fn screens(end: &Sample) -> Vec<Part> {
         .collect()
 }
 
+fn fans(end: &Sample) -> Option<Part> {
+    let fastest = *end.fans.iter().max()?;
+    let part = |verdict| Part::new("fans", "Fans", verdict);
+    Some(if fastest == 0 {
+        part(Verdict::Fine).state("stopped")
+    } else {
+        part(Verdict::InUse).state(format!("spinning, the fastest at {fastest} RPM"))
+    })
+}
+
 fn suspend(end: &Sample) -> Option<Part> {
     let stats = end.suspend.as_ref().filter(|stats| stats.successes > 0)?;
     let part = |verdict| Part::new("suspend", "Last suspend", verdict);
@@ -677,7 +700,43 @@ fn links(start: &Sample, end: &Sample, idle: Option<f64>, deep: Option<f64>) -> 
         .collect()
 }
 
-fn chip(end: &Sample, idle: Option<f64>, deep: Option<f64>, parts: &[Part]) -> Part {
+/// Share of the check that the chip spent in each sleep level.
+fn chip_levels<'a>(start: &Sample, end: &'a Sample, seconds: f64) -> Vec<(&'a str, f64)> {
+    let before = |level: &str| start.chip_levels.iter().find(|(name, _)| name == level);
+    end.chip_levels
+        .iter()
+        .filter_map(|(level, after)| {
+            let before = before(level).map(|(_, time)| *time);
+            Some((
+                level.as_str(),
+                share_of(before, Some(*after), seconds * 1e6)?,
+            ))
+        })
+        .collect()
+}
+
+fn levels_reached(levels: &[(&str, f64)]) -> Option<String> {
+    let (deepest, _) = levels.last()?;
+    let reached: Vec<String> = levels
+        .iter()
+        .filter(|(_, share)| *share >= 0.5)
+        .map(|(level, share)| format!("{level} {share:.0}%"))
+        .collect();
+    Some(if reached.is_empty() {
+        "it reached none of its sleep levels".to_owned()
+    } else {
+        let reached = reached.join(", ");
+        format!("sleep levels reached: {reached} ({deepest} is the deepest)")
+    })
+}
+
+fn chip(
+    end: &Sample,
+    idle: Option<f64>,
+    deep: Option<f64>,
+    levels: &[(&str, f64)],
+    parts: &[Part],
+) -> Part {
     let part = |verdict| Part::new("cpu:chip", "Whole CPU chip", verdict).share(deep);
     let Some(share) = deep else {
         return part(Verdict::Unknown).state("Linux does not report its deep sleep here");
@@ -712,5 +771,6 @@ fn chip(end: &Sample, idle: Option<f64>, deep: Option<f64>, parts: &[Part]) -> P
     } else {
         "the cores were idle and no screen was lit"
     })
+    .held_by(levels_reached(levels))
     .held_by(suspects)
 }

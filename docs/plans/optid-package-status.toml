@@ -812,7 +812,7 @@ title = "Make diagnostics and configuration friction-free"
 status = "ready_parallel"
 depends = ["F3"]
 pr = ""
-blocking_reason = "First, deliberately partial slice: the standalone read-only loss check in crates/losses, step 1 of docs/plans/power-loss-plan.md. It names parts that should be asleep and are not, what holds them, and what stopped sleeping since a saved good state. It was tested on hand-made machines, on recordings of real kernels started on emulated computers, and in containers. It has not been run on physical hardware. It is not wired into optctl or the daemon, and it adds none of the explain, correlation or doctor --capture work in the acceptance contract. Status stays ready_parallel until later slices do that and a cold verifier confirms the package."
+blocking_reason = "First, deliberately partial slice: the standalone read-only loss check in crates/losses, step 1 of docs/plans/power-loss-plan.md. It names parts that should be asleep and are not, what holds them, and what stopped sleeping since a saved good state. It was tested on hand-made machines, on recordings of real kernels started on emulated computers, and in containers. It has run once on physical hardware, an HP Victus 16-r0xxx on Linux 7.3.11, as an ordinary user. The parts it listed matched the machine, and the gaps that run exposed are fixed here, but no recording from a physical machine is in the tests yet. It is not wired into optctl or the daemon, and it adds none of the explain, correlation or doctor --capture work in the acceptance contract. Status stays ready_parallel until later slices do that and a cold verifier confirms the package."
 completion_evidence = []
 
 [[package]]

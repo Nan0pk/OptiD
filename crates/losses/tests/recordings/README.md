@@ -10,7 +10,8 @@ physical machine yet.
 
 ## Add your machine
 
-1. Record it: `./optid-run losses --seconds 60 --record my-laptop.txt`
+1. Record it: `./optid-run losses --seconds 60 --record my-laptop.txt`. Running
+   the program itself with `sudo` adds the chip's own tables of what blocks sleep.
 2. Read the file before you share it. It holds the computer's model and firmware
    version, the kernel version, its devices and drivers, and their counters. It
    leaves out network hardware addresses, serial numbers, user names, program

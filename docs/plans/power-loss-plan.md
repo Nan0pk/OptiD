@@ -40,9 +40,10 @@ sensor exists, takes away what the CPU and graphics card account for, and prints
 the rest as not measured. `--remember` saves a good state. Later checks then name
 anything that stopped sleeping, and which kernel, firmware or driver changed.
 
-It reads 26 of the 47 sensors in the [list](../research/0027-linux-power-sensors.toml).
-`optid-observe` reads 7. It lives in [its own crate](../../crates/losses/), with
-no link to the daemon and no code that changes a setting.
+It reads 35 of the 47 sensors in the [list](../research/0027-linux-power-sensors.toml).
+No rule uses eight of those yet: they only go into recordings. `optid-observe`
+reads 7. The check lives in [its own crate](../../crates/losses/), with no link to
+the daemon and no code that changes a setting.
 
 **Done when** an independent reviewer has checked it and it is merged.
 
@@ -67,15 +68,24 @@ The rules come from reading the kernel, and real firmware can differ. Collect
 its owner agrees with: an Intel laptop, an AMD laptop, a laptop with an NVIDIA
 card, an Arm laptop, a desktop and a server.
 
+The first physical run was on 30 December 2026: an HP Victus 16-r0xxx, Linux
+7.3.11, as an ordinary user. By its battery's own figure it drew 22.1 W while
+idle. Each part the check listed matched the machine's records, but it blamed
+nothing and read like a clean result. That run is why the check now says when
+power is not split, mentions a graphics card hidden by the laptop's own setting,
+asks for a longer run when the battery gauge is slow, and shows root how deeply
+the chip slept.
+
 **Done when** each kind has one, and nothing listed as `SHOULD BE ASLEEP` turned
 out to be in use. That is the one mistake this check must not make.
 
 ### 4. Name the cause for certain
 
 Without root, the check can only say what is probably holding the chip awake. The
-chip itself often knows. Add a separate root-only option that reads Intel's
-latency table and blocker lists, AMD's list of busy blocks, and the power domains
-and sleep counters on Arm.
+chip itself often knows. Run as root, the check already saves Intel's latency
+table and blocker lists, AMD's list of busy blocks, Arm's power domains and the
+firmware's power switches in the recording. Compare those from several machines,
+then write the rules that name the holder.
 
 For suspend, send people to
 [amd-debug-tools](https://github.com/kernelorg-mirror/linux_kernel_git_superm1_amd-debug-tools)

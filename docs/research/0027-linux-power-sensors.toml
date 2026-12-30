@@ -299,14 +299,14 @@ optid = true
 [[sensor]]
 id = "intel-package-states"
 step = "sleep"
-reads = ["perf cstate_pkg/c10-residency/", "perf cstate_pkg/c8-residency/", "perf cstate_pkg/c6-residency/"]
+reads = ["perf cstate_pkg/c10-residency/", "perf cstate_pkg/c8-residency/", "perf cstate_pkg/c6-residency/", "/sys/kernel/debug/pmc_core/package_cstate_show"]
 unit = "time-stamp ticks"
 hardware = "Intel"
 covers = "how deeply the whole chip slept"
 access = "root"
 wakes = "no"
 source = "arch/x86/events/intel/cstate.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "hw-sleep"
@@ -330,7 +330,7 @@ covers = "the last suspend, block by block"
 access = "root"
 wakes = "meter"
 source = "drivers/platform/x86/amd/pmc/pmc.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "genpd-idle"
@@ -342,7 +342,7 @@ covers = "every power domain, up to the whole chip"
 access = "root"
 wakes = "no"
 source = "drivers/pmdomain/core.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "qualcomm-sleep"
@@ -428,7 +428,7 @@ covers = "whether the display path sleeps between frames"
 access = "root"
 wakes = "yes"
 source = "drivers/gpu/drm/i915/display/intel_dmc.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "screen-state"
@@ -467,7 +467,7 @@ covers = "how much delay each chipset block will accept; a small non-zero value 
 access = "root"
 wakes = "meter"
 source = "drivers/platform/x86/intel/pmc/core.c"
-optid = false
+optid = true
 note = "Never write the neighbouring ltr_ignore file."
 
 [[sensor]]
@@ -480,7 +480,7 @@ covers = "which block kept the platform out of its deepest state"
 access = "root"
 wakes = "meter"
 source = "drivers/platform/x86/intel/pmc/core.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "intel-package-blockers"
@@ -493,7 +493,7 @@ access = "root"
 wakes = "meter"
 source = "drivers/platform/x86/intel/pmc/nvl.c"
 since = "7.2"
-optid = false
+optid = true
 note = "The closest thing in the kernel to a direct answer. None of the 23 tools checked reads it."
 
 [[sensor]]
@@ -506,7 +506,7 @@ covers = "blocks that are not idle"
 access = "root"
 wakes = "meter"
 source = "drivers/platform/x86/amd/pmc/pmc.c"
-optid = false
+optid = true
 
 [[sensor]]
 id = "runtime-pm-permission"
@@ -569,7 +569,7 @@ covers = "whether Linux holds a named power switch on, such as a GPU slot"
 access = "user"
 wakes = "no"
 source = "drivers/acpi/power.c"
-optid = false
+optid = true
 note = "The path file beside it names the switch. 0 means Linux released it; firmware may still ignore that."
 
 [[sensor]]
