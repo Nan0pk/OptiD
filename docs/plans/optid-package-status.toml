@@ -5,8 +5,8 @@ architecture = "docs/architecture/optid-d2-amendment.md"
 safety_architecture = "D2-fail-passive"
 # Independent cold verification now covers the four foundation packages,
 # the full D2 fail-passive safety sequence, measured-latency contracts,
-# truthful runtime-state observability, and the full-system simulation/fault
-# matrix. T1 remains separately hardware-gated.
+# and the full-system simulation/fault matrix. O1 is reopened for one reading
+# that never worked. T1 remains separately hardware-gated.
 # No package self-certified.
 active_general = "T1"
 active_safety = "D1"
@@ -516,9 +516,10 @@ completion_evidence = []
 id = "O1"
 lane = "observability"
 title = "Add truthful runtime-state observability"
-status = "completed"
+status = "merged_incomplete"
 depends = ["F2", "F3"]
 pr = "450"
+blocking_reason = "Reopened on 2026-12-30 because one accepted reading never worked. The reporter took the CPU latency limit from /sys/kernel/debug/pm_qos/cpu_latency_constraints, a file that none of 12 kernels from 3.19 to December 2026 provides (docs/research/0027-linux-power-loss-accounting.md, section 5), so every machine reported it as unsupported or permission_denied. It now reads the four raw bytes of /dev/cpu_dma_latency. On Linux 6.18 a real 50 us request is reported as 50 and no request as unlimited. The receipt in docs/plans/optid-verification/o1.toml is kept as history and does not cover this change. Completion needs a fresh independent cold verification."
 verification_receipt = "docs/plans/optid-verification/o1.toml"
 # Ownership boundary (maintainer direction on PR #450): observability is split
 # from the control-loop proof surface. The reporter is its own read-only
@@ -584,10 +585,10 @@ unsupported_state_is_not_malformed = "o1_unsupported_runtime_status_is_not_appli
 captured_real_kernel_layout = "o1_captured_real_sysfs_layout_reports_no_read_failure"
 fixture_matches_real_kernel = "o1_synthetic_fixture_uses_only_file_names_the_real_kernel_exports"
 live_kernel_surfaces_are_not_degraded = "o1_production_reports_real_kernel_surfaces_without_degrading_them"
-inaccessible_pm_qos_ancestor = "o1_pm_qos_inaccessible_ancestor_is_permission_denied"
+cpu_latency_states = "o1_cpu_latency_states_stay_apart"
 runtime_pm_qos_errors = "o1_runtime_pm_qos_read_failures_are_not_observed"
 unavailable_actual_brightness = "o1_missing_actual_brightness_is_not_requested_brightness"
-production_pm_qos_errors = "o1_production_pm_qos_preserves_kernel_read_errors"
+production_cpu_latency = "o1_production_cpu_latency_matches_the_kernel_it_runs_on"
 
 [[package]]
 id = "O2"

@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io;
+use std::io::{self, Read as _};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -123,16 +123,29 @@ impl RealPmqosSink {
     }
 }
 
+/// The limit optid itself holds. The kernel applies the strictest limit of every
+/// program, so a lower one in force belongs to somebody else: it must not be
+/// recorded as optid's or restored later. A higher one means the kernel is not
+/// applying optid's limit, and is returned so that the read-back fails.
+pub(crate) fn own_cpu_latency(own: Option<i32>, applied: Option<i32>) -> String {
+    match (own, applied) {
+        (None, _) => "unconstrained".to_string(),
+        (Some(own), Some(applied)) if applied > own => applied.to_string(),
+        (Some(own), _) => own.to_string(),
+    }
+}
+
 impl PmqosSink for RealPmqosSink {
     fn read_cpu_latency(&self) -> io::Result<String> {
-        if self.sealed {
-            Ok(self
-                .cpu_value
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "unconstrained".to_string()))
+        let applied = if self.sealed {
+            None
         } else {
-            fs::read_to_string("/dev/cpu_dma_latency")
-        }
+            // The device answers with four raw bytes, not text.
+            let mut bytes = [0; 4];
+            fs::File::open("/dev/cpu_dma_latency")?.read_exact(&mut bytes)?;
+            Some(i32::from_ne_bytes(bytes))
+        };
+        Ok(own_cpu_latency(self.cpu_value, applied))
     }
 
     fn write_cpu_latency(&mut self, value: Option<i32>) -> io::Result<()> {
