@@ -6,7 +6,7 @@
 //! the end, and only if the card is already awake. Root-only debug files that
 //! name what blocks sleep come last of all.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::tree::{Reading, Tree};
 
@@ -150,7 +150,8 @@ pub struct UsbDevice {
 pub struct Screen {
     pub name: String,
     pub device: Option<String>,
-    pub lit: bool,
+    /// None when the connector is present but its state is unreadable.
+    pub lit: Option<bool>,
     pub built_in: bool,
 }
 
@@ -211,8 +212,6 @@ pub struct Sample {
     pub fans: Vec<u64>,
     pub usb: Vec<UsbDevice>,
     pub screens: Vec<Screen>,
-    /// Graphics devices whose outputs the kernel lists at all.
-    pub outputs_known: BTreeSet<String>,
     pub brightness_percent: Option<u64>,
     pub lid_closed: Option<bool>,
     pub sata_links: Vec<SataLink>,
@@ -289,7 +288,6 @@ impl Sample {
         let machine = machine(tree, has_battery);
         let (chip_deep_us, platform_deep_us) = chip_sleep(&mut reader);
         let (sound, sound_delay) = sound(&mut reader);
-        let (screens, outputs_known) = screens(&mut reader);
         let mut sample = Self {
             machine,
             supplies,
@@ -305,8 +303,7 @@ impl Sample {
             graphics_hidden: false,
             fans: Vec::new(),
             usb: usb_devices(&mut reader),
-            screens,
-            outputs_known,
+            screens: screens(&mut reader),
             brightness_percent: brightness(&mut reader),
             lid_closed: lid_closed(tree),
             sata_links: sata_links(&mut reader),
@@ -339,6 +336,23 @@ impl Sample {
 
     pub fn batteries(&self) -> impl Iterator<Item = &Supply> {
         self.supplies.iter().filter(|supply| supply.is_battery)
+    }
+
+    /// A missing connector list cannot establish that the display is off.
+    /// An unmapped output could belong to any card.
+    pub(crate) fn outputs_dark(&self, card: Option<&str>) -> bool {
+        let mut found = false;
+        for screen in &self.screens {
+            let device = screen.device.as_deref();
+            if card.is_some() && device.is_some() && device != card {
+                continue;
+            }
+            if screen.lit != Some(false) {
+                return false;
+            }
+            found |= card.is_none() || device == card;
+        }
+        found
     }
 }
 
@@ -471,7 +485,9 @@ fn supplies(reader: &mut Reader) -> Vec<Supply> {
             .flatten();
         found.push(Supply {
             is_battery,
-            online: !is_battery && reader.tree.number(&format!("{folder}/online")) == Some(1),
+            // The power supply ABI defines both fixed and programmable online states.
+            online: !is_battery
+                && matches!(reader.tree.number(&format!("{folder}/online")), Some(1 | 2)),
             discharging: status.as_deref() == Some("Discharging"),
             name,
         });
@@ -977,9 +993,8 @@ fn usb_devices(reader: &mut Reader) -> Vec<UsbDevice> {
     found
 }
 
-fn screens(reader: &mut Reader) -> (Vec<Screen>, BTreeSet<String>) {
+fn screens(reader: &mut Reader) -> Vec<Screen> {
     let mut found = Vec::new();
-    let mut outputs_known = BTreeSet::new();
     reader.note("screen-state", &Reading::Missing);
     for entry in reader.tree.list(DRM) {
         let Some((card, output)) = entry.split_once('-') else {
@@ -992,12 +1007,17 @@ fn screens(reader: &mut Reader) -> (Vec<Screen>, BTreeSet<String>) {
             .tree
             .link(&format!("{DRM}/{card}/device"))
             .and_then(|target| last_part(&target).map(str::to_owned));
-        outputs_known.extend(device.clone());
         let folder = format!("{DRM}/{entry}");
         let enabled = reader.text("screen-state", &format!("{folder}/enabled"));
         let power = reader.text("screen-state", &format!("{folder}/dpms"));
         found.push(Screen {
-            lit: enabled.as_deref() == Some("enabled") && power.as_deref() == Some("On"),
+            lit: match (enabled.as_deref(), power.as_deref()) {
+                (Some("enabled"), Some("On")) => Some(true),
+                (Some("disabled"), _) | (Some("enabled"), Some("Off" | "Standby" | "Suspend")) => {
+                    Some(false)
+                }
+                _ => None,
+            },
             built_in: ["eDP", "LVDS", "DSI"]
                 .iter()
                 .any(|kind| output.starts_with(kind)),
@@ -1005,7 +1025,7 @@ fn screens(reader: &mut Reader) -> (Vec<Screen>, BTreeSet<String>) {
             device,
         });
     }
-    (found, outputs_known)
+    found
 }
 
 fn brightness(reader: &mut Reader) -> Option<u64> {

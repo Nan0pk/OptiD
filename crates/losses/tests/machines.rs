@@ -15,6 +15,175 @@ const CARD: &str = "0000:01:00.0";
 const CARD_SOUND: &str = "0000:01:00.1";
 const PORT: &str = "0000:00:01.0";
 
+#[test]
+fn two_d3cold_snapshots_do_not_measure_the_time_asleep() {
+    let mut laptop = healthy_laptop("7.3.11");
+    laptop.pci_sleeps(CARD, "auto", 10);
+    let report = laptop.report();
+    let card = part(&report, "pci:0000:01:00.0");
+    assert_eq!(card.asleep_percent, Some(10.0));
+    assert_eq!(card.verdict, Verdict::Check);
+    assert!(card.state.contains("D3cold"));
+
+    laptop.reading(
+        &format!("{PCI}/{CARD}/power/runtime_active_time"),
+        &Reading::Denied,
+    );
+    let report = laptop.report();
+    let card = part(&report, "pci:0000:01:00.0");
+    assert_eq!(card.asleep_percent, None);
+    assert_eq!(card.verdict, Verdict::Check);
+}
+
+#[test]
+fn one_dark_connector_cannot_clear_an_unreadable_second_one() {
+    let mut laptop = wasteful_laptop("7.3.11");
+    let dpms = "/sys/class/drm/card0-DP-1/dpms";
+    laptop
+        .output("card0", CARD, "DP-1", true)
+        .reading(dpms, &Reading::Denied);
+    let report = laptop.report();
+    let card = part(&report, "pci:0000:01:00.0");
+    assert_eq!(card.verdict, Verdict::Check);
+    assert!(!card.why.contains("no screen is lit"));
+    laptop.counter(dpms, "unknown", "Off");
+    assert_eq!(
+        part(&laptop.report(), "pci:0000:01:00.0").verdict,
+        Verdict::Check
+    );
+    laptop.counter(dpms, "On", "Off");
+    assert_eq!(
+        part(&laptop.report(), "pci:0000:01:00.0").verdict,
+        Verdict::InUse
+    );
+}
+
+#[test]
+fn missing_sleep_counters_do_not_mean_a_card_was_awake() {
+    let (_, previous) = remember(&healthy_laptop("7.3.10"));
+    let mut laptop = wasteful_laptop("7.3.11");
+    laptop.reading(
+        &format!("{PCI}/{CARD}/power/runtime_suspended_time"),
+        &Reading::Denied,
+    );
+    let (report, now) = remember(&laptop);
+    let card = part(&report, "pci:0000:01:00.0");
+    assert_eq!(card.verdict, Verdict::Check);
+    assert_eq!(card.asleep_percent, None);
+    assert!(!card.state.contains("awake the whole time"));
+    let comparison = previous.compare(&now, &report.parts).unwrap();
+    assert!(comparison.stopped.iter().all(|p| p.id != card.id));
+}
+
+#[test]
+fn a_chip_loss_needs_both_idle_cpu_time_and_dark_screens() {
+    let mut machine = Machine::new("7.3.11");
+    machine.chip_deep(0.0);
+    assert_eq!(part(&machine.report(), "cpu:chip").verdict, Verdict::Check);
+    machine.output("card0", CARD, "DP-1", false);
+    assert_eq!(part(&machine.report(), "cpu:chip").verdict, Verdict::Losing);
+    machine.reading("fact:cpu-times", &Reading::Denied);
+    let report = machine.report();
+    let chip = part(&report, "cpu:chip");
+    assert_eq!(chip.verdict, Verdict::Check);
+    assert!(!chip.why.contains("cores were idle"));
+}
+
+#[test]
+fn programmable_usb_power_counts_as_plugged_in_at_either_endpoint() {
+    let mut laptop = Machine::new("7.3.11");
+    laptop
+        .battery("BAT0", 10.0)
+        .file("/sys/class/power_supply/USB/type", "USB_PD");
+    for (start, end) in [("2", "2"), ("0", "2"), ("2", "0")] {
+        laptop.counter("/sys/class/power_supply/USB/online", start, end);
+        let power = laptop.report().power;
+        assert_eq!(power.total, None);
+        assert_eq!(power.no_total_because, Some(NoTotal::PluggedIn));
+    }
+}
+
+#[test]
+fn acpi_meters_can_cover_the_same_rail() {
+    let mut machine = Machine::new("7.3.11");
+    for id in 0..2 {
+        let meter = format!("/sys/class/hwmon/hwmon{id}");
+        machine
+            .file(&format!("{meter}/name"), "power_meter")
+            .link(&format!("{meter}/measures/same"), "../../../same")
+            .file(&format!("{meter}/power1_average"), "50000000")
+            .poll(&format!("{meter}/power1_average"), "50000000");
+    }
+    assert_eq!(machine.report().power.total, None);
+}
+
+#[test]
+fn an_instantaneous_gpu_sample_is_never_subtracted_from_window_power() {
+    let mut laptop = wasteful_laptop("7.3.11");
+    let sensor = "/sys/class/hwmon/hwmon3";
+    laptop
+        .file(&format!("{sensor}/name"), "nouveau")
+        .link(&format!("{sensor}/device"), &format!("../../../{CARD}"))
+        .file(&format!("{sensor}/power1_input"), "50000000");
+    let power = laptop.report().power;
+    assert!(power.total.unwrap().watts < 50.0);
+    assert_eq!(power.parts[0].watts, 50.0);
+    assert_eq!(power.unexplained_watts, None);
+}
+
+#[test]
+fn a_long_counter_window_needs_enough_readings_to_resolve_wraps() {
+    let mut machine = Machine::new("7.3.11");
+    let zone = "/sys/class/powercap/intel-rapl:0";
+    let path = format!("{zone}/energy_uj");
+    // 65 W * 2400 s = 156000 J, more than two full counter ranges.
+    machine
+        .file(&format!("{zone}/name"), "package-0")
+        .file(&format!("{zone}/max_energy_range_uj"), "65536000000")
+        .counter(&path, "0", "24928000000");
+    let mut recording = machine.recording();
+    recording.seconds = 2400.0;
+    let tree = optid_losses::tree::Tree::recorded(recording.start.clone());
+    let start = optid_losses::sample::Sample::collect(&tree, optid_losses::sample::When::Start);
+    assert!(optid_losses::total::paths_to_poll(&tree, &start, 30.0).is_empty());
+    assert_eq!(
+        optid_losses::total::paths_to_poll(&tree, &start, recording.seconds),
+        std::slice::from_ref(&path)
+    );
+    let report = |r: &Recording| optid_losses::examine(r, None).0;
+    assert!(report(&recording).power.parts.is_empty());
+    for second in (10_u32..2400).step_by(10) {
+        recording.polls.push(optid_losses::recording::Poll {
+            second: f64::from(second),
+            path: path.clone(),
+            value: (u64::from(second * 65 % 65536) * 1_000_000).to_string(),
+        });
+    }
+    let power = report(&recording).power;
+    assert!((power.parts[0].watts - 65.0).abs() < 1e-6);
+    recording
+        .polls
+        .retain(|poll| !(300.0..400.0).contains(&poll.second));
+    assert!(report(&recording).power.parts.is_empty());
+}
+
+#[test]
+fn only_compatible_component_totals_give_a_remainder() {
+    let mut machine = Machine::new("7.3.11");
+    let zone = "/sys/class/powercap/intel-rapl:0";
+    machine
+        .battery("BAT0", 10.0)
+        .file(&format!("{zone}/name"), "package-0")
+        .file(&format!("{zone}/max_energy_range_uj"), "262000000000")
+        .counter(&format!("{zone}/energy_uj"), "0", "180000000");
+    let power = machine.report().power;
+    assert!((power.unexplained_watts.unwrap() - 7.0).abs() < 1.0);
+    machine.counter(&format!("{zone}/energy_uj"), "0", "900000000");
+    let report = machine.report();
+    assert_eq!(report.power.unexplained_watts, None);
+    assert!(report.to_text(false).contains("No remainder calculated"));
+}
+
 /// An Intel laptop with a second, NVIDIA graphics card and nothing wrong.
 fn healthy_laptop(kernel: &str) -> Machine {
     let mut laptop = Machine::new(kernel);
@@ -320,7 +489,7 @@ fn an_update_that_stops_parts_sleeping_is_named_with_what_changed() {
     report.since_last_good = Some(since);
     let text = report.to_text(false);
     assert!(text.contains("USED TO SLEEP, AND STOPPED"), "{text}");
-    assert!(text.contains("before: switched off (D3cold)"), "{text}");
+    assert!(text.contains("before: D3cold at both checks"), "{text}");
 }
 
 #[test]
@@ -442,7 +611,8 @@ fn amd_built_in_graphics_behind_an_internal_port_is_not_a_spare_card() {
     let chip = &report.power.parts[0];
     assert_eq!(chip.what, "CPU chip with graphics");
     assert!((chip.watts - 3.12).abs() < 1e-9);
-    assert!((report.power.unexplained_watts.unwrap() - 2.88).abs() < 0.7);
+    // The graphics chip is only sampled at the end of the battery window.
+    assert_eq!(report.power.unexplained_watts, None);
 }
 
 #[test]
@@ -595,12 +765,12 @@ fn a_server_with_an_idle_card_adds_up_both_processors() {
         .poll("/sys/class/hwmon/hwmon0/power1_average", "210000000");
     for (zone, start, end) in [
         ("0", "100000000", "3100000000"),
-        ("1", "9000000000", "1000000000"),
+        ("1", "261000000000", "1000000000"),
     ] {
         let folder = format!("/sys/class/powercap/intel-rapl:{zone}");
         server
             .file(&format!("{folder}/name"), &format!("package-{zone}"))
-            .file(&format!("{folder}/max_energy_range_uj"), "10000000000")
+            .file(&format!("{folder}/max_energy_range_uj"), "262000000000")
             .counter(&format!("{folder}/energy_uj"), start, end);
     }
     let report = server.report();

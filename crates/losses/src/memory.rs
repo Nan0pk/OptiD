@@ -91,7 +91,11 @@ impl Remembered {
         }
         let mut stopped: Vec<Stopped> = parts
             .iter()
-            .filter(|part| part.verdict <= Verdict::Check)
+            // An unreadable counter alone cannot show that a part stopped sleeping.
+            .filter(|part| {
+                part.verdict == Verdict::Losing
+                    || (part.verdict == Verdict::Check && part.asleep_percent.is_some())
+            })
             .filter_map(|part| {
                 let before = self.parts.get(&part.id).filter(|before| before.was_fine)?;
                 Some(Stopped {

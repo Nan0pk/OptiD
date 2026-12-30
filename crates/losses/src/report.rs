@@ -124,7 +124,9 @@ impl Report {
                 "  Whole machine: the battery gauge did not move enough. Try --seconds 240.\n",
             ),
             (None, _) => {
-                out.push_str("  Whole machine: no sensor here. A wall meter can measure it.\n");
+                out.push_str(
+                    "  No confirmed whole-machine reading. A wall meter can measure it.\n",
+                );
             }
         }
         if self.sensors.get("rapl-package") == Some(&Answer::NeedsRoot) {
@@ -147,6 +149,10 @@ impl Report {
                 "  {:<28}{watts:.1} W: screen, RAM, SSD, Wi-Fi, fans, conversion losses \
                  and anything Linux cannot see",
                 "Not measured separately"
+            );
+        } else if self.power.total.is_some() && !self.power.parts.is_empty() {
+            out.push_str(
+                "  No remainder calculated. The readings cover different times or disagree.\n",
             );
         }
     }
@@ -240,7 +246,7 @@ fn write_part(out: &mut String, part: &Part, everything: bool) {
 
 fn write_comparison(out: &mut String, since: &Comparison) {
     if since.stopped.is_empty() {
-        out.push_str("\nEverything that slept in the saved good state still sleeps.\n");
+        out.push_str("\nNo confirmed loss of sleep since the saved good state.\n");
         return;
     }
     out.push_str("\nUSED TO SLEEP, AND STOPPED\n");

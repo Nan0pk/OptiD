@@ -92,7 +92,8 @@ impl Part {
 pub fn busy_percent(start: &Sample, end: &Sample) -> Option<f64> {
     let (before, after) = (start.cpu.as_ref()?, end.cpu.as_ref()?);
     let total = after.total.checked_sub(before.total).filter(|t| *t > 0)?;
-    Some(after.busy.saturating_sub(before.busy) as f64 * 100.0 / total as f64)
+    let busy = after.busy.checked_sub(before.busy)?;
+    (busy <= total).then_some(busy as f64 * 100.0 / total as f64)
 }
 
 pub fn judge(start: &Sample, end: &Sample, seconds: f64) -> Vec<Part> {
@@ -117,7 +118,7 @@ pub fn judge(start: &Sample, end: &Sample, seconds: f64) -> Vec<Part> {
     let deep = share_of(start.chip_deep_us, end.chip_deep_us, seconds * 1e6)
         .or(levels.last().map(|(_, share)| *share));
     parts.extend(links(start, end, idle, deep));
-    let chip = chip(end, idle, deep, &levels, &parts);
+    let chip = chip(start, end, idle, deep, &levels, &parts);
     parts.push(chip);
     parts.sort_by_key(|part| part.verdict);
     parts
@@ -134,7 +135,10 @@ fn asleep_share(before: &Sleep, after: &Sleep) -> Option<f64> {
     let awake = after.awake_ms?.checked_sub(before.awake_ms?)?;
     let asleep = after.asleep_ms?.checked_sub(before.asleep_ms?)?;
     let total = awake.saturating_add(asleep);
-    (total > 0).then(|| asleep as f64 * 100.0 / total as f64)
+    if total == 0 {
+        return None;
+    }
+    Some(asleep as f64 * 100.0 / total as f64)
 }
 
 /// A device the kernel keeps no count for is taken to be awake.
@@ -147,7 +151,8 @@ fn time_awake(share: Option<f64>) -> String {
         Some(share) if share >= 99.5 => "asleep the whole time".to_owned(),
         Some(share) if share >= HALF => format!("asleep {share:.0}% of the time"),
         Some(share) if share >= 0.5 => format!("awake {:.0}% of the time", 100.0 - share),
-        _ => "awake the whole time".to_owned(),
+        Some(_) => "awake the whole time".to_owned(),
+        None => "sleep time unknown".to_owned(),
     }
 }
 
@@ -225,10 +230,9 @@ fn graphics(start: &Sample, end: &Sample) -> Vec<Part> {
         let part = |verdict| Part::new(format!("pci:{}", card.address), describe(card), verdict);
         let share = pci_share(start, card);
         let lights = |sample: &Sample| {
-            let mut lit = sample
-                .screens
-                .iter()
-                .filter(|screen| screen.lit && screen.device.as_ref() == Some(&card.address));
+            let mut lit = sample.screens.iter().filter(|screen| {
+                screen.lit == Some(true) && screen.device.as_ref() == Some(&card.address)
+            });
             lit.next().map(|screen| screen.name.clone())
         };
         if let Some(screen) = lights(end).or_else(|| lights(start)) {
@@ -241,15 +245,21 @@ fn graphics(start: &Sample, end: &Sample) -> Vec<Part> {
             continue;
         }
         let off = |device: &PciDevice| device.power_state.as_deref() == Some("D3cold");
+        let asleep = share.is_some_and(|share| share >= ASLEEP);
+        // PCI power_state is a snapshot. Only the runtime counters measure time.
         if off(card) && earlier(start, card).is_some_and(off) {
+            let verdict = if asleep {
+                Verdict::Fine
+            } else {
+                Verdict::Check
+            };
             parts.push(
-                part(Verdict::Fine)
-                    .state("switched off (D3cold)")
-                    .share(Some(100.0)),
+                part(verdict)
+                    .state(format!("D3cold at both checks, {}", time_awake(share)))
+                    .share(share),
             );
             continue;
         }
-        let asleep = share.is_some_and(|share| share >= ASLEEP);
         if asleep && (off(card) || !card.is_separate_card()) {
             parts.push(part(Verdict::Fine).state(time_awake(share)).share(share));
             continue;
@@ -278,12 +288,27 @@ fn graphics(start: &Sample, end: &Sample) -> Vec<Part> {
         held_by.extend(not_allowed(&card.sleep));
         held_by.extend(functions_held(start, end, card));
         let has_no_outputs = card.class >> 8 == 0x0302;
-        let (verdict, why) = if !card.is_separate_card() {
-            (Verdict::Check, "no screen is lit on it")
+        let dark = |sample: &Sample| sample.outputs_dark(Some(&card.address));
+        let (verdict, why) = if share.is_none() {
+            (
+                Verdict::Check,
+                "Linux did not report enough sleep time counters",
+            )
+        } else if !card.is_separate_card() {
+            (Verdict::Check, "the built-in graphics may still be in use")
         } else if has_no_outputs {
             (Verdict::Losing, "it has no screen outputs of its own")
-        } else if end.outputs_known.contains(&card.address) {
-            (Verdict::Losing, "no screen is lit on it")
+        } else if dark(start) && dark(end) {
+            (Verdict::Losing, "its screens were off at both checks")
+        } else if end
+            .screens
+            .iter()
+            .any(|s| s.device.as_ref() == Some(&card.address))
+        {
+            (
+                Verdict::Check,
+                "Linux did not report the state of every output at both checks",
+            )
         } else {
             (
                 Verdict::Check,
@@ -364,7 +389,7 @@ fn network(start: &Sample, end: &Sample) -> Vec<Part> {
             parts.push(part(Verdict::Fine).state(time_awake(share)).share(share));
         } else {
             parts.push(
-                part(if wifi {
+                part(if wifi || share.is_none() {
                     Verdict::Check
                 } else {
                     Verdict::Losing
@@ -413,6 +438,8 @@ fn sound(start: &Sample, end: &Sample) -> Vec<Part> {
         };
         parts.push(if chip.playing || before.playing {
             part(Verdict::InUse).why("sound was playing or recording")
+        } else if asleep.is_none() {
+            part(Verdict::Check)
         } else if asleep.is_some_and(|share| share >= ASLEEP) {
             part(Verdict::Fine)
         } else {
@@ -527,7 +554,7 @@ fn group(id: &str, name: &str, held: Vec<String>) -> Option<Part> {
 fn screens(end: &Sample) -> Vec<Part> {
     end.screens
         .iter()
-        .filter(|screen| screen.lit)
+        .filter(|screen| screen.lit == Some(true))
         .map(|screen| {
             let id = format!("screen:{}", screen.name);
             let name = if screen.built_in {
@@ -587,7 +614,11 @@ fn cores(start: &Sample, end: &Sample, idle: Option<f64>, seconds: f64) -> Optio
     let name = after.deepest_name.as_deref().unwrap_or("the deepest state");
     let asleep = after.asleep_us.checked_sub(before.asleep_us)? as f64;
     let deepest = after.deepest_us.checked_sub(before.deepest_us)? as f64;
-    let share = (asleep > 0.0).then(|| deepest * 100.0 / asleep);
+    let share = if asleep > 0.0 {
+        Some(deepest * 100.0 / asleep)
+    } else {
+        None
+    };
     let part = |verdict| Part::new("cpu:cores", "CPU cores", verdict).share(share);
     let shown = share.unwrap_or(0.0);
     let state = format!("{shown:.0}% of their idle time in {name}");
@@ -731,6 +762,7 @@ fn levels_reached(levels: &[(&str, f64)]) -> Option<String> {
 }
 
 fn chip(
+    start: &Sample,
     end: &Sample,
     idle: Option<f64>,
     deep: Option<f64>,
@@ -759,18 +791,32 @@ fn chip(
         })
         .take(3)
         .map(|part| format!("possibly {}", part.name));
-    let screen_lit = end.screens.iter().any(|screen| screen.lit);
-    part(if screen_lit {
-        Verdict::Check
+    let (verdict, why) = if idle.is_none() {
+        (Verdict::Check, "CPU activity could not be measured")
+    } else if start.outputs_dark(None) && end.outputs_dark(None) {
+        (
+            Verdict::Losing,
+            "the cores were idle and screens were off at both checks",
+        )
+    } else if start
+        .screens
+        .iter()
+        .chain(&end.screens)
+        .any(|screen| screen.lit == Some(true))
+    {
+        (
+            Verdict::Check,
+            "a lit screen can prevent deep sleep even when the cores are idle",
+        )
     } else {
-        Verdict::Losing
-    })
-    .state(state)
-    .why(if screen_lit {
-        "the cores were idle; a lit screen alone can also prevent this"
-    } else {
-        "the cores were idle and no screen was lit"
-    })
-    .held_by(levels_reached(levels))
-    .held_by(suspects)
+        (
+            Verdict::Check,
+            "the cores were idle but screen use is unknown",
+        )
+    };
+    part(verdict)
+        .state(state)
+        .why(why)
+        .held_by(levels_reached(levels))
+        .held_by(suspects)
 }
