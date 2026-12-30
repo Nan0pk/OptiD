@@ -95,13 +95,27 @@ what you can and leave the machine alone until it finishes.
 
 | Heading | What it means |
 | --- | --- |
-| POWER | Watts for the whole machine, where a sensor exists. Unplug a laptop first. If the battery moves too slowly to time, add `--seconds 240`. "Not measured separately" is what no sensor covers. |
+| POWER | Watts for the whole machine when its supply or battery can measure it. Unplug a laptop first. If the battery moves too slowly to time, add `--seconds 240`. |
 | SHOULD BE ASLEEP | Nothing shows this part in use, or a setting stops it sleeping between uses. Start here. |
 | WORTH CHECKING | It was awake, but something may need it or Linux does not say enough. |
 | USED TO SLEEP, AND STOPPED | It slept when you saved a good state, and does not now. |
 
 `--all` adds the parts that were in use, asleep or not reported. `--json` prints
 the same answer for programs.
+
+The sleep percentage comes from runtime counters. A card can be in D3cold at
+both checks and still wake in between. An unreadable screen or counter can
+leave the card under WORTH CHECKING.
+
+An ACPI power meter can cover only part of the machine. The check skips
+unconfirmed totals and leaves out the remainder if a component was sampled
+only at the end or the components exceed the total. The battery error estimate
+includes the time between successful reads around each measured step.
+
+For longer checks, OptiD takes intermediate CPU and RAM energy readings
+when the counter could wrap under a 2,000 W per-zone sampling limit. This
+limit is an assumption for detecting ambiguous gaps. If a recording has too
+few readings to resolve wraps, the check omits that power figure.
 
 **If the power is high and no part is blamed,** run the program itself with
 `sudo`: `bin/optid-losses` in a bundle, `target/release/optid-losses` in a

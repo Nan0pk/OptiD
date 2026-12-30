@@ -47,7 +47,7 @@ pub fn watch(root: &Path, seconds: f64) -> (Recording, Programs) {
     // thrown away and given a moment to settle.
     let first = Tree::live(root);
     let glance = Sample::collect(&first, When::Start);
-    let to_poll = total::paths_to_poll(&first, &glance);
+    let to_poll = total::paths_to_poll(&first, &glance, seconds);
     sleep(Duration::from_millis(500));
 
     let before = programs::cpu_use();
@@ -165,6 +165,7 @@ fn name_programs(parts: &mut [parts::Part], end: &Sample) {
                 part.held_by
                     .insert(0, format!("open in: {}", holders.join(", ")));
             } else if some_hidden {
+                part.verdict = Verdict::Check;
                 part.held_by.push(HIDDEN.to_owned());
             }
         }

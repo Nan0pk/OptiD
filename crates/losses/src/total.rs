@@ -1,7 +1,7 @@
 //! Watts: the whole machine first, then whatever parts have a real counter.
 
 use crate::recording::Poll;
-use crate::sample::{Sample, SUPPLIES};
+use crate::sample::{EnergyCounter, Sample, SUPPLIES};
 use crate::tree::{Reading, Tree};
 
 /// How often the battery and supply are read while waiting.
@@ -43,10 +43,26 @@ pub struct Power {
     pub unexplained_watts: Option<f64>,
 }
 
-/// The files worth reading every second. Batteries move in coarse steps, so
-/// the moment of each step is what makes a short measurement usable.
-pub fn paths_to_poll(tree: &Tree, start: &Sample) -> Vec<String> {
+/// Sampling guard for a single package or DRAM zone. Allow up to 2 kJ per
+/// second before a whole wrap could go unseen. This is an operating limit
+/// for the estimator, never a power estimate.
+const MAX_ZONE_WATTS: f64 = 2_000.0;
+
+fn counter_path(counter: &EnergyCounter) -> String {
+    format!("/sys/class/powercap/{}/energy_uj", counter.zone)
+}
+
+/// Batteries move in coarse steps. Only add intermediate RAPL reads when
+/// the two snapshots alone could miss a wrap, allowing for one late poll.
+pub fn paths_to_poll(tree: &Tree, start: &Sample, seconds: f64) -> Vec<String> {
     let mut paths = Vec::new();
+    for counter in &start.counters {
+        if (counter.name.starts_with("package") || counter.name == "dram")
+            && (seconds + POLL_SECONDS) * MAX_ZONE_WATTS >= counter.wraps_at_joules
+        {
+            paths.push(counter_path(counter));
+        }
+    }
     for battery in start.batteries() {
         for file in [
             "energy_now",
@@ -84,7 +100,8 @@ fn whole_machine_sensor(chip: &str, file: &str, label: Option<&str>) -> Option<&
         ("corsairpsu", _, Some("power total")) if file.ends_with("_input") => {
             Some("the power supply")
         }
-        ("power_meter", "power1_average", _) => Some("the machine's power meter"),
+        // An ACPI power_meter may cover only a rail or overlap another
+        // meter. Its name alone gives no evidence of whole-machine scope.
         _ => None,
     }
 }
@@ -105,13 +122,13 @@ pub fn measure(tree: &Tree, start: &Sample, end: &Sample, polls: &[Poll], second
         let because = total.is_none().then_some(NoTotal::BatteryDidNotMove);
         (total, because)
     };
-    let parts = parts(start, end, seconds);
-    let explained: f64 = parts.iter().map(|part| part.watts).sum();
+    let (parts, explained) = parts(start, end, polls, seconds);
     Power {
         unexplained_watts: total
             .as_ref()
-            .filter(|_| !parts.is_empty())
-            .map(|total| total.watts - explained),
+            .zip(explained)
+            .map(|(total, watts)| total.watts - watts)
+            .filter(|watts| *watts >= 0.0),
         total,
         no_total_because,
         parts,
@@ -123,6 +140,7 @@ fn series<'a>(polls: &'a [Poll], path: &'a str) -> impl Iterator<Item = (f64, f6
         .iter()
         .filter(move |poll| poll.path == path)
         .filter_map(|poll| Some((poll.second, poll.value.parse::<f64>().ok()?)))
+        .filter(|(second, value)| second.is_finite() && value.is_finite())
 }
 
 fn average(values: impl Iterator<Item = f64>) -> Option<f64> {
@@ -138,23 +156,28 @@ fn whole_machine(tree: &Tree, polls: &[Poll]) -> Option<Watts> {
         .collect();
     paths.sort_unstable();
     paths.dedup();
-    let (mut watts, mut source) = (0.0, None);
+    let mut total = None;
     for path in paths {
         let (folder, file) = path.rsplit_once('/')?;
-        let chip = tree.text(&format!("{folder}/name"))?;
+        let Some(chip) = tree.text(&format!("{folder}/name")) else {
+            continue;
+        };
         let channel = file.split('_').next()?;
         let label = tree.text(&format!("{folder}/{channel}_label"));
-        if let Some(name) = whole_machine_sensor(&chip, file, label.as_deref()) {
-            watts += average(series(polls, path).map(|(_, value)| value))? / 1e6;
-            source = Some(name);
+        if let Some(source) = whole_machine_sensor(&chip, file, label.as_deref()) {
+            if total.is_some() {
+                // Even two explicitly labelled totals may overlap.
+                return None;
+            }
+            total = Some(Watts {
+                what: "Whole machine".to_owned(),
+                watts: average(series(polls, path).map(|(_, value)| value))? / 1e6,
+                error_watts: None,
+                source: source.to_owned(),
+            });
         }
     }
-    source.map(|source| Watts {
-        what: "Whole machine".to_owned(),
-        watts,
-        error_watts: None,
-        source: source.to_owned(),
-    })
+    total
 }
 
 fn batteries(end: &Sample, polls: &[Poll], seconds: f64) -> Option<Watts> {
@@ -198,31 +221,41 @@ fn batteries(end: &Sample, polls: &[Poll], seconds: f64) -> Option<Watts> {
     })
 }
 
-/// Power from the first step the gauge took to the last one, and the most that
-/// can be wrong: one gauge step, plus one poll at each end being late.
+/// Each transition happened somewhere between two successful polls. The
+/// first and last brackets bound the elapsed time even after missed reads.
 fn by_steps(polls: &[Poll], path: &str, volts: f64, seconds: f64) -> Option<(f64, f64)> {
-    let mut steps: Vec<(f64, f64)> = Vec::new();
+    let mut steps = Vec::new();
     let mut last = None;
     for (second, value) in series(polls, path) {
-        if last.is_some_and(|last| last != value) {
-            steps.push((second, value));
+        if let Some((previous_at, previous)) = last {
+            if second <= previous_at || value > previous {
+                return None;
+            }
+            if previous != value {
+                steps.push((previous_at, second, value));
+            }
         }
-        last = Some(value);
+        last = Some((second, value));
     }
-    let ((first_at, first), (last_at, latest)) = (*steps.first()?, *steps.last()?);
+    let &(first_before, first_at, first) = steps.first()?;
+    let &(last_before, last_at, latest) = steps.last()?;
     let span = last_at - first_at;
-    if steps.len() < 3 || span < 0.4 * seconds {
+    if steps.len() < 3 || span < 0.4 * seconds || last_before <= first_at {
         return None;
     }
     // Some gauges update only now and then, and jump several units at once. The
     // unit they count in is what every jump is a multiple of.
     let unit = steps
         .windows(2)
-        .map(|pair| (pair[0].1 - pair[1].1).abs() as u64)
+        .map(|pair| (pair[0].2 - pair[1].2).abs() as u64)
         .fold(0, common_factor);
     let joules = |micro_hours: f64| micro_hours * JOULES_PER_MICRO_HOUR * volts;
-    let watts = joules(first - latest) / span;
-    let error = (joules(unit as f64) + watts * POLL_SECONDS) / span;
+    let energy = joules(first - latest);
+    let quantum = joules(unit as f64);
+    let watts = energy / span;
+    let low = (energy - quantum) / (last_at - first_before);
+    let high = (energy + quantum) / (last_before - first_at);
+    let error = (watts - low).max(high - watts);
     (watts > 0.0).then_some((watts, error))
 }
 
@@ -234,23 +267,67 @@ fn common_factor(left: u64, right: u64) -> u64 {
     }
 }
 
-fn parts(start: &Sample, end: &Sample, seconds: f64) -> Vec<Watts> {
+/// Add deltas only across intervals too short for a hidden full wrap.
+/// Old recordings may have no intermediate readings at all.
+fn zone_joules(
+    before: &EnergyCounter,
+    after: &EnergyCounter,
+    polls: &[Poll],
+    seconds: f64,
+) -> Option<f64> {
+    let range = after.wraps_at_joules;
+    if before.name != after.name
+        || before.wraps_at_joules != range
+        || range <= 0.0
+        || before.joules > range
+    {
+        return None;
+    }
+    let path = counter_path(after);
+    let readings = series(polls, &path)
+        .filter(|(at, _)| *at > 0.0 && *at < seconds)
+        .map(|(at, value)| (at, value / 1e6))
+        .chain([(seconds, after.joules)]);
+    let (mut previous_at, mut previous) = (0.0, before.joules);
+    let mut sum = 0.0;
+    for (at, value) in readings {
+        let limit = (at - previous_at) * MAX_ZONE_WATTS;
+        if limit <= 0.0 || limit >= range || !(0.0..=range).contains(&value) {
+            return None;
+        }
+        let delta = if value < previous {
+            range - previous + value
+        } else {
+            value - previous
+        };
+        if delta > limit {
+            return None;
+        }
+        sum += delta;
+        previous = value;
+        previous_at = at;
+    }
+    (sum > 0.0).then_some(sum)
+}
+
+/// Return a subtotal only when every listed part measures the window.
+fn parts(start: &Sample, end: &Sample, polls: &[Poll], seconds: f64) -> (Vec<Watts>, Option<f64>) {
     let counted = |wanted: fn(&str) -> bool| {
+        if start.counters.iter().filter(|c| wanted(&c.name)).count()
+            != end.counters.iter().filter(|c| wanted(&c.name)).count()
+        {
+            return None;
+        }
         let mut watts = None;
         for after in end.counters.iter().filter(|counter| wanted(&counter.name)) {
             let before = start
                 .counters
                 .iter()
                 .find(|before| before.zone == after.zone)?;
-            let mut joules = after.joules - before.joules;
-            if joules < 0.0 {
-                joules += after.wraps_at_joules;
-            }
+            let joules = zone_joules(before, after, polls, seconds)?;
             watts = Some(watts.unwrap_or(0.0) + joules / seconds);
         }
-        // A running processor always uses energy, so no change means the
-        // counter is stuck, not that the power is zero.
-        watts.filter(|watts| *watts > 0.0)
+        watts
     };
     let source = "the processor's energy counter".to_owned();
     let mut parts = Vec::new();
@@ -271,6 +348,7 @@ fn parts(start: &Sample, end: &Sample, seconds: f64) -> Vec<Watts> {
             source,
         });
     }
+    let mut subtotal = (!parts.is_empty()).then(|| parts.iter().map(|part| part.watts).sum());
     for sensor in &end.sensors {
         let is_card = sensor
             .device
@@ -280,6 +358,8 @@ fn parts(start: &Sample, end: &Sample, seconds: f64) -> Vec<Watts> {
         // On a combined chip this reading already includes the CPU.
         let repeats_chip = sensor.whole_processor && chip.is_some();
         if is_card && !repeats_chip {
+            // This is an endpoint sample, even for a driver's moving average.
+            subtotal = None;
             parts.push(Watts {
                 what: if sensor.whole_processor {
                     "CPU chip with graphics".to_owned()
@@ -292,7 +372,7 @@ fn parts(start: &Sample, end: &Sample, seconds: f64) -> Vec<Watts> {
             });
         }
     }
-    parts
+    (parts, subtotal)
 }
 
 #[cfg(test)]
@@ -346,6 +426,16 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_error_includes_the_gap_before_each_observed_step() {
+        for gap in [10..18, 50..58] {
+            let mut polls = gauge(10.0, 60, 10);
+            polls.retain(|p| !gap.contains(&(p.second as u32)));
+            let (measured, error) = by_steps(&polls, "e", 1.0, 60.0).unwrap();
+            assert!((measured - 10.0).abs() <= error, "{measured} ± {error}");
         }
     }
 
